@@ -262,10 +262,9 @@ body {
 .lab-player { display: grid; gap: 14px; padding: 16px; border-radius: 16px; background: linear-gradient(125deg,#2c2440,#171b26); border: 1px solid #423558; }
 .lab-player .section-head strong { color: #dcc8ff; }
 .lab-player .tool-row select { flex-basis: 84px; }
-.lab label, .behavior label { display: grid; align-items: center; grid-template-columns: 72px 1fr 54px; gap: 8px; font-size: .8rem; }
-.behavior label { margin-top: 16px; }
-.lab output, .behavior output { text-align: right; font-variant-numeric: tabular-nums; }
-.lab input, .behavior input { min-width: 0; width: 100%; accent-color: #bd9bff; }
+.lab label { display: grid; align-items: center; grid-template-columns: 72px 1fr 54px; gap: 8px; font-size: .8rem; }
+.lab output { text-align: right; font-variant-numeric: tabular-nums; }
+.lab input { min-width: 0; width: 100%; accent-color: #bd9bff; }
 .lab-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .lab-grid button { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; justify-content: space-between; border: 1px solid #303747; border-radius: 14px; background: #191d27; color: #eef1fa; cursor: pointer; font-weight: 600; padding: 12px; }
 .lab-grid svg { color: #9c8ac5; height: 40px; width: 100%; }

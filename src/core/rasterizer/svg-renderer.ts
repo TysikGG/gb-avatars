@@ -3480,12 +3480,7 @@ function Z(e, t = 2) {
 function Bh(e, t, n, r, i = {}) {
   return cf(Vh(e, t, n, r, i));
 }
-import { decorateSVG } from './effects.js';
 function Vh(e, t, n, r, i = {}) {
-  const tree = baseSvg(e, t, n, r, i);
-  return decorateSVG(tree, n, t.inkPaint, e);
-}
-function baseSvg(e, t, n, r, i) {
   let [a, ...o] = e.bodies;
   return a == null || o.length > 0 || e.morph != null ? Nh(e, t, n, r, i.displaySize ?? n, i.extent) : a.body === `sphere` ? im(em({ ...e, body: a.body }, t, n, i), t, r, i.extent) : xf(yf({ ...e, body: a.body }, t, n, i), r, i.extent);
 }

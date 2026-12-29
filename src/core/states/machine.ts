@@ -157,6 +157,7 @@ export function createAgentStateMachine(
     get state() {
       return currentState;
     },
+    get elapsed() { return stateElapsed; },
     get clip() {
       return currentClipName;
     },

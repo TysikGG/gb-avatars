@@ -1,4 +1,3 @@
-import { effects } from './catalog';
 import { ALL_BUILTIN_SHAPES, EXPRESSIONS, RECIPES_STATES, type AvatarProps } from '../core';
 import { mergeConfig, getEngineConfig, getConfigDiff } from '../core/config';
 
@@ -15,8 +14,6 @@ export function readPreset(): AvatarProps {
         ? data.shape : undefined,
       color: /^#[\da-f]{6}$/i.test(data.color) ? data.color : undefined,
       expression: EXPRESSIONS.includes(data.expression) ? data.expression : 'auto',
-      effect: Object.prototype.hasOwnProperty.call(effects, data.effect) ? data.effect : undefined,
-      progress: Number.isFinite(data.progress) ? Math.min(1, Math.max(0, data.progress)) : undefined,
       state: Object.hasOwnProperty.call(RECIPES_STATES, data.state) ? data.state : 'idle',
       config: getConfigDiff(config) ?? undefined
     };

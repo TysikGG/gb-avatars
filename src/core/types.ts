@@ -1,5 +1,4 @@
 import type { Reaction } from './motion/behavior.js';
-export type AvatarEffect = 'none' | 'orbit' | 'radar' | 'progress' | 'loading' | 'audio-wave' | 'power-down';
 import type { DeepPartial, EngineConfig } from './config.js';
 import type {
   AgentState,
@@ -166,7 +165,6 @@ export interface MotionInstance {
   setZoom?(zoom: number): void;
   react?(type: Reaction): void;
   cancelPokes?(): void;
-  setEffect?(effect?: AvatarEffect, progress?: number): void;
   setDrag?(delta: [number, number] | null): void;
   readonly state?: AgentState;
   setState?(state: AgentState): void;
@@ -207,8 +205,6 @@ export interface AvatarOptions {
   size?: number;
   state?: AgentState;
   expression?: Expression | string;
-  effect?: AvatarEffect;
-  progress?: number;
   lookAt?: [number, number] | null;
 }
 

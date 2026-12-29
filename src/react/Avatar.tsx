@@ -41,7 +41,7 @@ const limits = { quality: Infinity, balanced: 30, eco: 15, auto: 60, static: 0 }
 export const Avatar = forwardRef<AvatarHandle, AvatarProps>(function Avatar(props, ref) {
   const {
     shape, svg, seed, scale, eyeGap, eyeShiftY, color, eyeColor, size = 120,
-    state, expression = 'auto', effect, progress, isDraggable = false, onReactionEnd, isFollowingPointer = false, lookAt = null,
+    state, expression = 'auto', isDraggable = false, onReactionEnd, isFollowingPointer = false, lookAt = null,
     isStatic, autoBlink = true, interactive = true, pokeOnClick = 'spin',
     onPoke, onStateChange, onReady, onAnimationStart, onAnimationEnd, onSettled, onBlink,
     config, idPrefix, performance = 'auto', fps, pauseWhenHidden = true,
@@ -62,8 +62,8 @@ export const Avatar = forwardRef<AvatarHandle, AvatarProps>(function Avatar(prop
   const [x, y] = lookAt ?? [];
   const prepared = useMemo(() => prepareAvatar({
     shape, svg, seed, scale, eyeGap, eyeShiftY, color, eyeColor, size, state,
-    expression, effect, progress, lookAt, config: local, idPrefix: id
-  }), [shape, svg, seed, scale, eyeGap, eyeShiftY, color, eyeColor, size, state, expression, effect, progress, x, y, configKey, id]);
+    expression, lookAt, config: local, idPrefix: id
+  }), [shape, svg, seed, scale, eyeGap, eyeShiftY, color, eyeColor, size, state, expression, x, y, configKey, id]);
 
   // Keep the simulation alive during prop changes. Callbacks always read committed props.
   const motion = useMemo(() => prepared.create({
@@ -90,7 +90,6 @@ export const Avatar = forwardRef<AvatarHandle, AvatarProps>(function Avatar(prop
     const prev = previous.current;
     const same = prev.motion === motion;
     if (same && prev.prepared.body !== prepared.body) motion.setBody(prepared.body, { isInstant: true });
-    motion.setEffect?.(effect, progress);
     if (same && prev.state !== state && state && motion.state !== state) motion.setState?.(state);
     if (same && prev.expression !== expression) motion.setExpression(expression === 'auto' ? 'auto' : normalizeExpression(expression));
     motion.setGazeAlways?.(isFollowingPointer || !!lookAt);

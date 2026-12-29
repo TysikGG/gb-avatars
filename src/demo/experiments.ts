@@ -1,4 +1,4 @@
-import type { AnimationResult, AvatarEffect, Expression } from '../core';
+import type { AnimationResult, Expression } from '../core';
 
 const { sin, cos, abs, PI, exp } = Math;
 const tau = PI * 2;
@@ -13,7 +13,6 @@ export interface Experiment {
   family: Family;
   duration: number;
   expression: Expression;
-  effect?: AvatarEffect;
   pose: (p: number, angle: number, envelope: number) => AnimationResult;
 }
 
@@ -32,7 +31,7 @@ export const experiments: Experiment[] = [
       return { shift: .46 * (fly - wind), yaw: 360 * ramp(p, .38, .78), lift: .32 * fly,
         zoom: 1 - .27 * e, squash: stretch(.22 * wind - .3 * bell(p,.5,.065)) };
     } },
-  { name: 'Cosmic dive', family: 'Flight', duration: 3, expression: 'surprised', effect: 'orbit',
+  { name: 'Cosmic dive', family: 'Flight', duration: 3, expression: 'surprised',
     pose: (p, a, e) => ({ pitch: 720 * ease(p), roll: 42 * sin(a), lift: .72 * sin(a) * e, zoom: 1 - .62 * e, shift: .65 * sin(2 * a) * e }) },
   { name: 'Paper plane', family: 'Flight', duration: 2.65, expression: 'calm',
     pose: (p, a, e) => ({ roll: -52 * sin(a), yaw: -64 * sin(a), shift: -.62 * sin(a), lift: .3 * sin(a * 3) * e, zoom: 1 - .38 * e }) },
@@ -46,7 +45,7 @@ export const experiments: Experiment[] = [
     } },
   { name: 'Accordion', family: 'Elastic', duration: 2, expression: 'squinted',
     pose: (p, a, e) => ({ squash: stretch(.38 * sin(a * 3) * e), roll: 13 * sin(a * 1.5), zoom: 1 - .25 * e }) },
-  { name: 'Wormhole', family: 'Elastic', duration: 2.8, expression: 'inspecting', effect: 'loading',
+  { name: 'Wormhole', family: 'Elastic', duration: 2.8, expression: 'inspecting',
     pose: (p, a, e) => ({ roll: -720 * ease(p), squash: stretch(.65 * sin(a) * e), zoom: 1 - .87 * e ** 2 }) },
   { name: 'Water balloon', family: 'Elastic', duration: 2.6, expression: 'surprised',
     pose: (p, a, e) => ({ pitch: -18 * e, lift: .2 * e, zoom: 1 + .1 * e - .38 * bell(p, .7, .07),
@@ -63,7 +62,7 @@ export const experiments: Experiment[] = [
       return { shift: .56 * sin(swing), lift: .6 * (1 - cos(swing)), roll: swing * 54, zoom: 1 - .25 * abs(swing) };
     } },
 
-  { name: 'Bass kick', family: 'Rhythm', duration: 2, expression: 'angry', effect: 'audio-wave',
+  { name: 'Bass kick', family: 'Rhythm', duration: 2, expression: 'angry',
     pose: (p, a, e) => {
       const kick = sin(2 * a) ** 8;
       return { zoom: 1 + .32 * kick, pitch: 20 * kick, yaw: 22 * sin(a), squash: stretch(-.14 * kick) };
@@ -91,7 +90,7 @@ export const experiments: Experiment[] = [
   { name: 'Coin trick', family: 'Illusions', duration: 2.6, expression: 'surprised',
     pose: (p, a, e) => ({ yaw: 1080 * ease(p), pitch: 23 * e, lift: .42 * e, zoom: 1 - .28 * e,
       squash: [1 - .68 * e * sin(6 * PI * ease(p)) ** 2, 1] }) },
-  { name: 'Black hole', family: 'Illusions', duration: 3.6, expression: 'scared', effect: 'orbit',
+  { name: 'Black hole', family: 'Illusions', duration: 3.6, expression: 'scared',
     pose: (p, a, e) => ({ shift: 1.4 * e * sin(3 * a), lift: 1.4 * e * cos(3 * a), zoom: 1 - .89 * e, roll: 1080 * ease(p) }) },
   { name: 'Glitch skip', family: 'Illusions', duration: 1.9, expression: 'squinted',
     pose: (p, a, e) => {
@@ -99,7 +98,7 @@ export const experiments: Experiment[] = [
       return { shift: .3 * sin(i * 42) * e, yaw: 44 * cos(i * 7) * e, roll: 18 * sin(i * 13) * e,
         squash: stretch(.24 * cos(i * 11) * e), zoom: 1 - .25 * e };
     } },
-  { name: 'Eclipse', family: 'Illusions', duration: 3.1, expression: 'sleepy', effect: 'radar',
+  { name: 'Eclipse', family: 'Illusions', duration: 3.1, expression: 'sleepy',
     pose: (p, a, e) => ({ pitch: 180 * e ** 3, yaw: 180 * e, roll: 42 * sin(a), zoom: 1 - .42 * e }) },
   { name: 'Hologram', family: 'Illusions', duration: 2.8, expression: 'inspecting',
     pose: (p, a, e) => ({ lift: .31 * sin(2 * a), yaw: 360 * ease(p), zoom: 1 - .27 * e,

@@ -100,7 +100,7 @@ try {
   await expect(page.locator('.live-state')).toHaveText('listening');
   await page.getByRole('button', { name: 'Stop', exact: true }).click();
   const button = name => page.getByRole('button', { name, exact: true });
-  for (const name of ['Agent Activity', 'Emotions', 'Reactions', 'Animations', 'Effects', 'Presentation']) {
+  for (const name of ['Agent Activity', 'Emotions', 'Reactions', 'Animations', 'Presentation']) {
     await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
   }
   await button('Coding').click();
@@ -112,13 +112,9 @@ try {
   await button('360° Rotation').click();
   await expect(page.locator('.live-state')).toHaveText('turntable');
   await button('Exit presentation').click();
-  for (const [label, effect] of Object.entries({Orbit:'orbit', Radar:'radar', Loading:'loading',
-    'Power Down':'power-down', 'Audio Wave':'audio-wave', Progress:'progress'})) {
-    await button(label).click();
-    await expect(hero.locator('svg')).toHaveAttribute('data-effect', effect);
-  }
-  await page.getByRole('slider', { name: /Progress/ }).press('ArrowRight');
-  await expect(hero.locator('[pathLength]')).toHaveAttribute('stroke-dasharray', '66 100');
+  await expect(page.getByRole('heading', { name: 'Effects' })).toHaveCount(0);
+  await button('Searching').click();
+  await expect(hero.locator('svg')).not.toHaveAttribute('data-effect');
   await hero.scrollIntoViewIfNeeded();
   const box = await hero.boundingBox();
   await page.mouse.move(box.x + 60, box.y + 60);
@@ -138,8 +134,8 @@ try {
   await page.getByRole('button', { name: 'Share', exact: true }).click();
   await page.reload();
   await expect(page.getByLabel('Seed', { exact: true })).toHaveValue('alex');
-  await expect(hero.locator('svg')).toHaveAttribute('data-effect', 'progress');
-  await expect(hero.locator('[pathLength]')).toHaveAttribute('stroke-dasharray', '66 100');
+  await expect(button('Searching')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('pre')).not.toContainText('"effect"');
   await button('InDev').click();
   for (const family of ['Flight', 'Elastic', 'Rhythm', 'Illusions']) {
     await button(family).click();

@@ -1,5 +1,5 @@
-import { POKE_TYPES, REACTIONS, type AvatarEffect, type Reaction } from '../core';
-import { activities, effects, emotions, presentation, title } from './catalog';
+import { POKE_TYPES, REACTIONS, type Reaction } from '../core';
+import { activities, emotions, presentation, title } from './catalog';
 
 interface Props {
   state: string;
@@ -9,15 +9,11 @@ interface Props {
   reaction?: Reaction;
   react: (type: Reaction) => void;
   poke: (name: string) => void;
-  effect?: AvatarEffect;
-  setEffect: (value: AvatarEffect | undefined) => void;
-  progress: number;
-  setProgress: (value: number) => void;
   frozen: boolean;
 }
 
 export function BehaviorPanel(props: Props) {
-  const { state, expression, reaction, effect, progress, frozen } = props;
+  const { state, expression, reaction, frozen } = props;
   return <section className="controls-card behavior">
     <div>
       <h2>Agent Activity</h2>
@@ -50,17 +46,6 @@ export function BehaviorPanel(props: Props) {
         {[...POKE_TYPES.filter(name => name !== 'celebrate'), 'blink'].map(id =>
           <button key={id} className="chip-btn action" disabled={frozen} onClick={() => props.poke(id)}>{title(id)}</button>)}
       </div>
-    </div>
-    <div>
-      <h2>Effects</h2>
-      <p>{effect === 'audio-wave' ? 'Simulated waveform. No microphone required.' : 'Auto follows the activity. Off removes its effect.'}</p>
-      <div className="chips-group">
-        <button className="chip-btn" aria-pressed={!effect} onClick={() => props.setEffect(undefined)}>Auto</button>
-        {(Object.keys(effects) as AvatarEffect[]).map(id => <button key={id} className="chip-btn"
-          aria-pressed={effect === id} onClick={() => props.setEffect(id)}>{effects[id]}</button>)}
-      </div>
-      {effect === 'progress' && <label>Progress<input type="range" min="0" max="100" value={Math.round(progress * 100)}
-        onChange={e => props.setProgress(+e.target.value / 100)}/><output>{Math.round(progress * 100)}%</output></label>}
     </div>
     <div>
       <h2>Presentation</h2>

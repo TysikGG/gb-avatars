@@ -11,7 +11,7 @@
 
 import { activityPose, REACTIONS, type Reaction } from './behavior.js';
 import { normalizeExpression } from '../expressions.js';
-import type { MotionInstance, AgentState, AvatarEffect } from '../types.js';
+import type { MotionInstance, AgentState } from '../types.js';
 import type { AgentStateMachine } from '../states/types.js';
 import { createAgentStateMachine } from '../states/machine.js';
 import { createSpring, stepSpring, computeBlend } from '../physics/spring.js';
@@ -392,11 +392,6 @@ export function createMotion(options: MotionOptions = {}): MotionInstance {
   let manualFace: string | null = null;
   let reaction: { type: Reaction; elapsed: number } | null = null;
   let drag: [number, number] | null = null;
-  let stateTime = 0;
-  let effectTime = 0;
-  let effect: AvatarEffect | undefined;
-  let morph: string | null = null;
-  let progress = 0.65;
   let pendingBlinkAction: (() => void) | null = null;
   let lookTransition: { t: number; fromRot: [number, number, number]; toRot: [number, number, number]; fromPos: [number, number]; toPos: [number, number] } | null = null;
   let stateMachine: AgentStateMachine | null = null;
@@ -557,7 +552,7 @@ export function createMotion(options: MotionOptions = {}): MotionInstance {
         isPaused ||
         (gaze.hold === (gaze.isHeld ? 1 : 0) && (!gaze.isHeld || (gaze.cx === gaze.x && gaze.cy === gaze.y)));
       return (
-        !isPlaying && !reaction && !drag && (!effect || effect === 'none' || effect === 'progress') &&
+        !isPlaying && !reaction && !drag &&
         activePokes.length === 0 &&
         blendedBodies.length === 0 &&
         lookTransition == null &&
@@ -640,16 +635,8 @@ export function createMotion(options: MotionOptions = {}): MotionInstance {
       }
     },
 
-    setMorph(name?: string) {
-      morph = name ?? null;
-      stateTime = 0;
-    },
-
-    setEffect(next, value) {
-      if (effect !== next) effectTime = 0;
-      effect = next;
-      progress = Number.isFinite(value) ? clamp(value!, 0, 1) : .65;
-    },
+    // Retained for motion clients from 1.1.0.
+    setMorph() {},
 
     setDrag(delta) { drag = delta; },
     cancelPokes() { activePokes = []; },
@@ -723,7 +710,6 @@ export function createMotion(options: MotionOptions = {}): MotionInstance {
         bridge.elapsed += stepDt;
         if (bridge.elapsed >= config().motion.bridgeDuration) bridge = undefined;
       }
-      effectTime += stepDt;
       if (reaction) {
         reaction.elapsed += stepDt;
         if (reaction.elapsed >= REACTIONS[reaction.type].duration) {
@@ -733,7 +719,6 @@ export function createMotion(options: MotionOptions = {}): MotionInstance {
           options.onReactionEnd?.(finished);
         }
       } else {
-        stateTime += stepDt;
         stateMachine?.advance(stepDt);
       }
 
@@ -812,7 +797,7 @@ export function createMotion(options: MotionOptions = {}): MotionInstance {
       const gazeHold = gazeFactor * gaze.hold;
       const pokeOffset = computePokesOffset(activePokes);
 
-      const pose = activityPose(stateMachine?.state, stateTime);
+      const pose = activityPose(stateMachine?.state, stateMachine?.elapsed ?? 0);
       let zoom = currentZoom * pokeOffset.zoom;
       const targetRot: [number, number, number] = [
         rotEuler[0] + (gazeOffset ? gazeOffset.rx * gazeHold : 0) + pokeOffset.pitch,
@@ -878,9 +863,6 @@ export function createMotion(options: MotionOptions = {}): MotionInstance {
         squash: targetSquash,
         squashAnchor,
         eyes: lids ? eyes.map(eye => applyBlinkDeformation(eye, lids)) : eyes,
-        effect: effect ?? morph,
-        effectTime: effect ? effectTime : stateTime,
-        progress,
         glow: null,
         inspectWeight: exprState.inspectWeight(),
         bodies: getBlendedBodies(),

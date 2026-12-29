@@ -8,7 +8,7 @@ import { TelemetryHUD } from './demo/TelemetryHUD';
 import { CustomShapeStudio } from './demo/CustomShapeStudio';
 import { ConfigStudio } from './demo/ConfigStudio';
 import { CodeSnippet } from './demo/CodeSnippet';
-import { generateAvatar, updateEngineConfig, type PerformanceMode, type AvatarHandle, type Reaction, type AvatarEffect } from './core';
+import { generateAvatar, updateEngineConfig, type PerformanceMode, type AvatarHandle, type Reaction } from './core';
 import { useAgentAvatar, useEngineConfig } from './react';
 import { Timeline } from './demo/Timeline';
 import { readPreset } from './demo/preset';
@@ -25,8 +25,6 @@ export function App() {
   const color = selectedColor ?? generated.color;
   const [expression, setExpression] = useState(initial.expression ?? 'auto');
   const [reaction, setReaction] = useState<Reaction>();
-  const [effect, setEffect] = useState<AvatarEffect | undefined>(initial.effect);
-  const [progress, setProgress] = useState(initial.progress ?? .65);
   const [drag, setDrag] = useState(initial.isDraggable ?? true);
   const { state: agentState, setState: setAgentState, avatarProps } = useAgentAvatar({ initialState: initial.state });
   const [mode, setMode] = useState<PerformanceMode>('auto');
@@ -36,7 +34,7 @@ export function App() {
   const [allowMotion, setAllowMotion] = useState(false);
   const frozen = reduced && !allowMotion;
   const options = { seed: seed || undefined, shape: selectedShape, color: selectedColor, state: agentState,
-    expression, effect, progress: effect === 'progress' ? progress : undefined, size: 192, config: diff ?? undefined };
+    expression, size: 192, config: diff ?? undefined };
 
   async function share() {
     const hash = new URLSearchParams({ avatar: JSON.stringify({ ...options, isDraggable: drag }) }).toString();
@@ -75,7 +73,7 @@ export function App() {
     else setAgentState(id);
   }, [setAgentState]);
 
-  const heroOptions = inDev ? { ...options, state: undefined, size: 260, expression: lab.item.expression, effect: lab.item.effect }
+  const heroOptions = inDev ? { ...options, state: undefined, size: 260, expression: lab.item.expression }
     : { ...options, ...avatarProps };
   const poke = (name: string) => {
     const avatar = heroRef.current;
@@ -202,8 +200,7 @@ export function App() {
         setExpression={setExpression} reaction={reaction} react={type => {
           heroRef.current?.react(type);
           setReaction(type);
-        }} poke={poke} effect={effect} setEffect={setEffect}
-        progress={progress} setProgress={setProgress} frozen={frozen || mode === 'static'} />
+        }} poke={poke} frozen={frozen || mode === 'static'} />
       <div className="controls-card">
         <div>
           <div className="section-title">Motion presets</div>

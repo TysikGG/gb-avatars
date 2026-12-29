@@ -115,6 +115,7 @@ export interface AgentStateMachineOptions {
 
 export interface AgentStateMachine {
   readonly state: AgentState;
+  readonly elapsed?: number;
   readonly clip: string | null;
   setState(state: AgentState): void;
   setCompact(compact: boolean): void;

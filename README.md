@@ -121,7 +121,7 @@ For direct control, pass `state` or call `ref.current.setState()`. Spread both f
 
 The studio organizes the controls by purpose. Existing state names and all 53 recipes remain available through `RECIPES_STATES` and `LIFECYCLE_GROUPS`. For example, Speaking selects `streaming`, Demo Loop selects `showcase` and 360° Rotation selects `turntable`. Repeating an imperative `setState` replays the activity. The studio also supports a full clip window in Timeline, based on the longest available clip or the total length of a fixed sequence.
 
-### Combine activity, face, reaction and effect
+### Combine activity, face and reaction
 
 ```tsx
 import { useRef } from 'react';
@@ -131,8 +131,7 @@ export function AssistantPreview() {
   const avatar = useRef<AvatarHandle>(null);
   return (
     <>
-      <Avatar ref={avatar} state="coding" expression="auto" isDraggable
-        effect="progress" progress={0.65} />
+      <Avatar ref={avatar} state="coding" expression="auto" isDraggable />
       <button onClick={() => avatar.current?.react('success')}>Success</button>
       <button onClick={() => avatar.current?.poke('intro')}>Play entrance</button>
     </>
@@ -146,10 +145,9 @@ export function AssistantPreview() {
 | Emotions | `auto` uses the state face or clip keyframes. A chosen expression, including `neutral`, persists across state changes. |
 | Reactions | `react()` pauses the activity clock, overrides the face briefly and resumes the activity. A newer reaction replaces the previous one. `onReactionEnd(type)` fires on completion. |
 | Animations | `poke()` adds motion. Custom animation definitions can return pitch, yaw, roll, lift, horizontal shift, relative zoom and squash. |
-| Effects | Omit `effect` for the state default or choose `none`, `orbit`, `radar`, `progress`, `loading`, `audio-wave` or `power-down`. Progress takes a fraction from 0 to 1. Audio Wave is procedural and uses no microphone. |
 | Presentation | Play Intro once or select a looping demo or rotation. Exit presentation returns to idle. |
 
-The eight temporary reactions are `success`, `failure`, `celebrate`, `laugh`, `approve`, `reject`, `alert` and `excited`. Legacy `state` recipes retain their own transition rules. The Core motion instance provides `react`, `setEffect`, `setDrag` and `cancelPokes`. Effects are part of the SVG and appear in frame exports. Passing `isDraggable` enables pointer capture, directional stretch and a spring return. It is opt-in in the library and enabled in the studio.
+The eight temporary reactions are `success`, `failure`, `celebrate`, `laugh`, `approve`, `reject`, `alert` and `excited`. Legacy `state` recipes retain their own transition rules. The Core motion instance provides `react`, `setDrag` and `cancelPokes`. Passing `isDraggable` enables pointer capture, directional stretch and a spring return. It is opt-in in the library and enabled in the studio.
 
 ### InDev
 

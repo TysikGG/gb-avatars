@@ -24,6 +24,17 @@ export function activityPose(state: AgentState | undefined, t: number): Animatio
     case 'confused': return { roll: 17 * sin(3.2 * t) };
     case 'humming': return { roll: 10 * sin(t * 5), lift: .07 * sin(t * 10) };
     case 'dragging': return { roll: 14 * sin(t * 4), squash: [.85, 1.16] };
+    // Older state names use only head movement, posture and eye direction.
+    case 'orbit': return { yaw: 22 * cos(t * 2), pitch: 16 * sin(t * 2), roll: 7 * cos(t * 2) };
+    case 'radar': return { yaw: 42 * sin(t * 2), pitch: -6, roll: -8 * sin(t * 2) };
+    case 'progress': return { pitch: 9 * sin(t * 3), lift: .06 * breath };
+    case 'loading': return { roll: 13 * sin(t * 3), pitch: 9 * cos(t * 3) };
+    case 'dictating': return { pitch: 6 * sin(t * 11), squash: [1, 1 + .06 * sin(t * 16)] };
+    case 'sending': return { yaw: 25 * sin(t * 2) ** 4, shift: .16 * sin(t * 2) ** 4 };
+    case 'receiving': return { pitch: -10 * breath, roll: -12, zoom: .96 + .06 * breath };
+    case 'uploading': return { pitch: -19, lift: .12 * sin(t * 3) };
+    case 'writing': return { pitch: 18 + 4 * sin(t * 14), yaw: 15 * breath, roll: -7 };
+    case 'alerting': return { roll: 12 * sin(t * 15) * sin(t * 2) ** 4, lift: .14 * sin(t * 2) ** 4 };
     case 'bouncing': return { lift: .4 * abs(sin(PI * t)), squash: [1 + .13 * cos(tau * t), 1 - .13 * cos(tau * t)] };
     case 'spawning': return { zoom: .72 + .28 * sin(t * 3), yaw: 360 * (t % 2) / 2 };
     case 'powering-down': return { pitch: 24, zoom: .83, squash: [1, .7] };

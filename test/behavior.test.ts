@@ -57,7 +57,7 @@ assert.equal(avatar.state, 'idle');
 assert.equal(avatar.face, 'neutral');
 assert.equal(new Set(EXPRESSIONS.map(expression => generateSVG({ expression, idPrefix: 'x' }))).size, EXPRESSIONS.length);
 
-// Use the same ID and strip metadata so duplicate labels cannot hide identical artwork.
+// Use the same ID so duplicate labels cannot hide identical artwork.
 const sequences = new Map<string, string>();
 const paint = getAvatarAppearance();
 for (const state of Object.keys(RECIPES_STATES)) {
@@ -65,8 +65,8 @@ for (const state of Object.keys(RECIPES_STATES)) {
   const sequence: string[] = [];
   for (let i = 0; i < 24; i++) {
     advance(m, .5);
-    const svg = renderSvgString(m.frame(), paint, 160, 'x').replace(/ data-effect="[^"]+"/g, '');
-    assert.doesNotMatch(svg, /NaN|Infinity|undefined/);
+    const svg = renderSvgString(m.frame(), paint, 160, 'x');
+    assert.doesNotMatch(svg, /NaN|Infinity|undefined|data-effect/);
     sequence.push(svg);
   }
   assert.ok(new Set(sequence).size > 1, state + ' is static');
