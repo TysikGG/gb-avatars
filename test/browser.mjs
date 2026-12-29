@@ -99,6 +99,35 @@ try {
   await page.getByRole('button', { name: 'Play sequence' }).click();
   await expect(page.locator('.live-state')).toHaveText('listening');
   await page.getByRole('button', { name: 'Stop', exact: true }).click();
+  const button = name => page.getByRole('button', { name, exact: true });
+  for (const name of ['Agent Activity', 'Emotions', 'Reactions', 'Animations', 'Effects', 'Presentation']) {
+    await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
+  }
+  await button('Coding').click();
+  await button('Shy').click();
+  await button('Laugh').click();
+  await expect(page.locator('.live-state')).toHaveText('laugh');
+  await expect(page.locator('.live-state')).toHaveText('coding');
+  await expect(button('Shy')).toHaveAttribute('aria-pressed', 'true');
+  await button('360° Rotation').click();
+  await expect(page.locator('.live-state')).toHaveText('turntable');
+  await button('Exit presentation').click();
+  for (const [label, effect] of Object.entries({Orbit:'orbit', Radar:'radar', Loading:'loading',
+    'Power Down':'power-down', 'Audio Wave':'audio-wave', Progress:'progress'})) {
+    await button(label).click();
+    await expect(hero.locator('svg')).toHaveAttribute('data-effect', effect);
+  }
+  await page.getByRole('slider', { name: /Progress/ }).press('ArrowRight');
+  await expect(hero.locator('[pathLength]')).toHaveAttribute('stroke-dasharray', '66 100');
+  await hero.scrollIntoViewIfNeeded();
+  const box = await hero.boundingBox();
+  await page.mouse.move(box.x + 60, box.y + 60);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 130, box.y + 85, { steps: 6 });
+  await expect(hero).toHaveAttribute('data-dragging', 'true');
+  expect((await hero.boundingBox()).x).toBeGreaterThan(box.x + 50);
+  await page.mouse.up();
+  await expect.poll(async () => Math.abs((await hero.boundingBox()).x - box.x)).toBeLessThan(1);
   for (const format of ['SVG', 'PNG']) {
     const download = page.waitForEvent('download', { timeout: 5000 });
     await page.getByRole('button', { name: 'Save ' + format }).click();
@@ -109,6 +138,24 @@ try {
   await page.getByRole('button', { name: 'Share', exact: true }).click();
   await page.reload();
   await expect(page.getByLabel('Seed', { exact: true })).toHaveValue('alex');
+  await expect(hero.locator('svg')).toHaveAttribute('data-effect', 'progress');
+  await expect(hero.locator('[pathLength]')).toHaveAttribute('stroke-dasharray', '66 100');
+  await button('InDev').click();
+  for (const family of ['Flight', 'Elastic', 'Rhythm', 'Illusions']) {
+    await button(family).click();
+    await expect(page.locator('.lab-grid button')).toHaveCount(6);
+    await page.locator('.lab-grid button').last().click();
+  }
+  await expect(page.locator('.live-state')).toHaveText('Hologram');
+  await button('Pause').click();
+  const labSvg = page.locator('.avatar-stage svg');
+  const held = await labSvg.innerHTML();
+  await page.waitForTimeout(140);
+  expect(await labSvg.innerHTML()).toEqual(held);
+  await button('Resume').click();
+  await expect.poll(() => labSvg.innerHTML()).not.toEqual(held);
+  await button('Random').click();
+  await expect(page.locator('.live-state')).not.toHaveText('Hologram');
   await page.getByRole('button', { name: 'SVG editor' }).click();
   await expect(hero.locator('svg path').first()).toBeAttached();
   await page.getByRole('button', { name: 'Builder' }).click();

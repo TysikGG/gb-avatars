@@ -1,16 +1,14 @@
 import React, { useState, useRef } from 'react';
-import { Avatar } from './react/Avatar';
+import { Avatar, useReducedMotion } from './react/Avatar';
 import { AvatarPicker } from './demo/AvatarPicker';
 import { useAvatarGaze } from './react/useAvatarGaze';
-import { EXPRESSIONS } from './core/expressions';
+import { BehaviorPanel } from './demo/BehaviorPanel';
+import { InDev, useExperiments } from './demo/InDev';
 import { TelemetryHUD } from './demo/TelemetryHUD';
 import { CustomShapeStudio } from './demo/CustomShapeStudio';
 import { ConfigStudio } from './demo/ConfigStudio';
 import { CodeSnippet } from './demo/CodeSnippet';
-import { AvatarHandle, PokeType, Expression, AgentState } from './core/types';
-import { LIFECYCLE_GROUPS } from './core/index';
-
-import { generateAvatar, updateEngineConfig, type PerformanceMode } from './core';
+import { generateAvatar, updateEngineConfig, type PerformanceMode, type AvatarHandle, type Reaction, type AvatarEffect } from './core';
 import { useAgentAvatar, useEngineConfig } from './react';
 import { Timeline } from './demo/Timeline';
 import { readPreset } from './demo/preset';
@@ -25,16 +23,23 @@ export function App() {
   const generated = generateAvatar(seed || undefined);
   const shape = selectedShape ?? generated.shape;
   const color = selectedColor ?? generated.color;
-  const [expression, setExpression] = useState<Expression>((initial.expression ?? 'neutral') as Expression);
+  const [expression, setExpression] = useState(initial.expression ?? 'auto');
+  const [reaction, setReaction] = useState<Reaction>();
+  const [effect, setEffect] = useState<AvatarEffect | undefined>(initial.effect);
+  const [progress, setProgress] = useState(initial.progress ?? .65);
+  const [drag, setDrag] = useState(initial.isDraggable ?? true);
   const { state: agentState, setState: setAgentState, avatarProps } = useAgentAvatar({ initialState: initial.state });
   const [mode, setMode] = useState<PerformanceMode>('auto');
   const [message, setMessage] = useState('');
   const { diff, updateConfig } = useEngineConfig();
+  const reduced = useReducedMotion('system');
+  const [allowMotion, setAllowMotion] = useState(false);
+  const frozen = reduced && !allowMotion;
   const options = { seed: seed || undefined, shape: selectedShape, color: selectedColor, state: agentState,
-    expression, size: 160, config: diff ?? undefined };
+    expression, effect, progress: effect === 'progress' ? progress : undefined, size: 192, config: diff ?? undefined };
 
   async function share() {
-    const hash = new URLSearchParams({ avatar: JSON.stringify(options) }).toString();
+    const hash = new URLSearchParams({ avatar: JSON.stringify({ ...options, isDraggable: drag }) }).toString();
     location.hash = hash;
     try {
       await navigator.clipboard.writeText(location.href);
@@ -42,15 +47,14 @@ export function App() {
     } catch { setMessage('Copy the preset link from your address bar.'); }
   }
 
-  const [activeGroupIndex, setActiveGroupIndex] = useState<number>(0);
-  const [activeTab, setActiveTab] = useState<'picker' | 'studio' | 'config' | 'timeline'>(() =>
+  const [activeTab, setActiveTab] = useState<'picker' | 'studio' | 'config' | 'timeline' | 'indev'>(() =>
     typeof window !== 'undefined' &&
     (window.location.hash === '#studio' || window.location.search.includes('studio'))
       ? 'studio'
       : typeof window !== 'undefined' &&
         (window.location.hash === '#config' || window.location.search.includes('config'))
         ? 'config'
-        : 'picker'
+        : location.hash === '#indev' ? 'indev' : 'picker'
   );
 
   const heroRef = useRef<AvatarHandle>(null);
@@ -58,21 +62,26 @@ export function App() {
 
   // Track pointer gaze for telemetry
   const liveGaze = useAvatarGaze(heroHostRef, {
-    enabled: true,
+    enabled: activeTab !== 'indev',
     global: true,
     gazeScale: 0.5
   });
 
-  const handlePoke = (type: PokeType) => {
-    if (heroRef.current) {
-      heroRef.current.poke(type);
-    }
-  };
+  const inDev = activeTab === 'indev';
+  const lab = useExperiments(heroRef, inDev && !frozen);
+  const selectState = React.useCallback((id: string) => {
+    const current = heroRef.current;
+    if (current?.getState() === id) current.setState(id);
+    else setAgentState(id);
+  }, [setAgentState]);
 
-  const handleBlink = () => {
-    if (heroRef.current) {
-      heroRef.current.blink();
-    }
+  const heroOptions = inDev ? { ...options, state: undefined, size: 260, expression: lab.item.expression, effect: lab.item.effect }
+    : { ...options, ...avatarProps };
+  const poke = (name: string) => {
+    const avatar = heroRef.current;
+    if (name === 'blink') return avatar?.blink();
+    avatar?.getMotion()?.cancelPokes?.();
+    avatar?.poke(name);
   };
 
   return (
@@ -88,43 +97,51 @@ export function App() {
         <div
           ref={heroHostRef}
           className="avatar-stage"
-          title="Click to spin the bot!"
+          title={drag ? 'Drag to stretch, release to spring back, or click to spin' : 'Click to spin'}
         >
           <Avatar
             ref={heroRef}
-            {...options}
-            {...avatarProps}
-            performance={mode}
+            key={inDev ? 'lab' : 'studio'}
+            {...heroOptions}
+            performance={inDev ? lab.paused ? 'static' : 'auto' : mode}
+            isDraggable={drag}
+            reducedMotion={allowMotion ? 'never' : 'system'}
+            onAnimationEnd={lab.onEnd}
+            onReady={() => { setReaction(undefined); if (inDev && !lab.paused && !lab.ended) lab.start(); }}
+            onReactionEnd={() => setReaction(undefined)}
             aria-label="Spin avatar"
-            isFollowingPointer
+            isFollowingPointer={!inDev && !['turntable', 'showcase', 'sleeping'].includes(agentState)}
             interactive
             pokeOnClick="spin"
           />
         </div>
 
         <div className="tool-row">
-          <span className="live-state">{agentState}</span>
-          <select aria-label="Performance" value={mode} onChange={e => setMode(e.target.value as PerformanceMode)}>
+          <span className="live-state" aria-live="polite">{inDev ? lab.item.name : reaction ?? agentState}</span>
+          <button className="chip-btn" aria-pressed={drag} onClick={() => setDrag(!drag)}>Drag</button>
+          {!inDev && <select aria-label="Performance" value={mode} onChange={e => setMode(e.target.value as PerformanceMode)}>
             {['auto', 'quality', 'balanced', 'eco', 'static'].map(value => <option key={value}>{value}</option>)}
-          </select>
+          </select>}
         </div>
         <div className="tool-row">
           <input aria-label="Seed" placeholder="Optional seed" value={seed} onChange={e => {
-            setSeed(e.target.value); setShape(undefined); setColor(undefined); setActiveTab('picker');
+            setSeed(e.target.value); setShape(undefined); setColor(undefined); if (!inDev) setActiveTab('picker');
           }} />
           <button className="chip-btn" onClick={() => {
-            setSeed(''); setShape(undefined); setColor(undefined); setActiveTab('picker');
+            setSeed(''); setShape(undefined); setColor(undefined); if (!inDev) setActiveTab('picker');
           }}>Reset look</button>
         </div>
         <div className="tool-row">
           {['SVG', 'PNG'].map(format => <button key={format} className="chip-btn"
             onClick={() => heroRef.current?.download('avatar.' + format.toLowerCase(), { size: 512 })
               .catch(() => setMessage('Could not export ' + format))}>Save {format}</button>)}
-          <button className="chip-btn active" onClick={share}>Share</button>
+          {!inDev && <button className="chip-btn active" onClick={share}>Share</button>}
         </div>
+        {reduced && <button className="chip-btn" onClick={() => setAllowMotion(!allowMotion)}>
+          {allowMotion ? 'Restore reduced motion' : 'Enable motion in preview'}</button>}
         {message && <small role="status">{message}</small>}
       </div>
-      <CodeSnippet options={options} />
+      {!inDev && <CodeSnippet options={options} drag={drag} />}
       </aside>
       <main className="studio-column">
       <div className="stage-card">
@@ -152,8 +169,11 @@ export function App() {
           </button>
           <button className={`tab-btn ${activeTab === 'timeline' ? 'active' : ''}`}
             onClick={() => setActiveTab('timeline')}>Timeline</button>
+          <button className={`tab-btn lab-tab ${inDev ? 'active' : ''}`}
+            onClick={() => setActiveTab('indev')}>InDev</button>
         </div>
-        {activeTab === 'timeline' && <Timeline onState={setAgentState} />}
+        {inDev && (frozen ? <p className="subtitle">Your system has reduced motion enabled. Use the preview control to play experiments.</p> : <InDev lab={lab} />)}
+        {activeTab === 'timeline' && <Timeline onState={selectState} />}
 
         {/* Tab 1: Shape & Color Picker */}
         {activeTab === 'picker' && (
@@ -165,7 +185,6 @@ export function App() {
           />
         )}
 
-        {/* Tab 2: Custom Shape Studio (Screenshots 2 & 3 removed) */}
         {activeTab === 'studio' && (
           <CustomShapeStudio
             onSvgChange={(svgStr) => {
@@ -178,7 +197,13 @@ export function App() {
         {activeTab === 'config' && <ConfigStudio />}
       </div>
 
-      {/* Expressions & Poke Actions */}
+      {!inDev && <>
+      <BehaviorPanel state={agentState} selectState={selectState} expression={expression}
+        setExpression={setExpression} reaction={reaction} react={type => {
+          heroRef.current?.react(type);
+          setReaction(type);
+        }} poke={poke} effect={effect} setEffect={setEffect}
+        progress={progress} setProgress={setProgress} frozen={frozen || mode === 'static'} />
       <div className="controls-card">
         <div>
           <div className="section-title">Motion presets</div>
@@ -190,178 +215,7 @@ export function App() {
               })}>{label}</button>)}
           </div>
         </div>
-        {/* Agent Lifecycle States (53 States in 5 Groups) */}
-        <div>
-          <div className="section-title" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span>Agent states</span>
-            <span style={{ fontSize: '0.8rem', opacity: 0.7, fontWeight: 400 }}>
-              Active: <strong>{agentState}</strong>
-            </span>
-          </div>
-
-          {/* Group category tabs */}
-          <div style={{ display: 'flex', gap: '8px', marginBottom: '10px', flexWrap: 'wrap' }}>
-            {LIFECYCLE_GROUPS.map((grp, idx) => (
-              <button
-                key={grp.label}
-                type="button"
-                onClick={() => setActiveGroupIndex(idx)}
-                style={{
-                  background: activeGroupIndex === idx ? 'rgba(255, 255, 255, 0.15)' : 'rgba(255, 255, 255, 0.04)',
-                  color: activeGroupIndex === idx ? '#fff' : '#9aa0a6',
-                  border: activeGroupIndex === idx ? '1px solid rgba(255, 255, 255, 0.3)' : '1px solid transparent',
-                  borderRadius: '8px',
-                  padding: '4px 10px',
-                  fontSize: '0.78rem',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  transition: 'all 0.15s ease'
-                }}
-              >
-                {grp.label} ({grp.states.length})
-              </button>
-            ))}
-          </div>
-
-          {activeGroupIndex === 2 && <p className="subtitle">Morph states play their base clips. Shape effects are pending.</p>}
-          {/* State chips */}
-          <div className="chips-group" style={{ maxHeight: '160px', overflowY: 'auto', padding: '2px' }}>
-            {LIFECYCLE_GROUPS[activeGroupIndex]?.states.map((st) => (
-              <button
-                key={st}
-                type="button"
-                className={`chip-btn ${agentState === st ? 'active' : ''}`}
-                onClick={() => setAgentState(st)}
-              >
-                {st}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Expressions */}
-        <div>
-          <div className="section-title">Facial Expressions Override (9 Expressions)</div>
-          <div className="chips-group">
-            {EXPRESSIONS.map((expr) => (
-              <button
-                key={expr}
-                type="button"
-                className={`chip-btn ${expression === expr ? 'active' : ''}`}
-                onClick={() => setExpression(expr)}
-              >
-                {expr.charAt(0).toUpperCase() + expr.slice(1)}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Poke Triggers */}
-        <div>
-          <div className="section-title">Animations & Triggers (13 3D Physics Animations)</div>
-          <div className="chips-group">
-            <button
-              type="button"
-              className="chip-btn action"
-              onClick={() => handlePoke('spin')}
-            >
-              💫 Spin
-            </button>
-            <button
-              type="button"
-              className="chip-btn action"
-              onClick={() => handlePoke('bounce')}
-            >
-              🏀 Bounce
-            </button>
-            <button
-              type="button"
-              className="chip-btn action"
-              onClick={() => handlePoke('nod')}
-            >
-              👇 Nod
-            </button>
-            <button
-              type="button"
-              className="chip-btn action"
-              onClick={() => handlePoke('wave')}
-            >
-              👋 Wave
-            </button>
-            <button
-              type="button"
-              className="chip-btn action"
-              onClick={() => handlePoke('hop')}
-            >
-              🐰 Hop
-            </button>
-            <button
-              type="button"
-              className="chip-btn action"
-              onClick={() => handlePoke('wiggle')}
-            >
-              🍮 Wiggle
-            </button>
-            <button
-              type="button"
-              className="chip-btn action"
-              onClick={() => handlePoke('shake')}
-            >
-              🙅 Shake
-            </button>
-            <button
-              type="button"
-              className="chip-btn action"
-              onClick={() => handlePoke('tilt')}
-            >
-              🤔 Tilt
-            </button>
-            <button
-              type="button"
-              className="chip-btn action"
-              onClick={() => handlePoke('pulse')}
-            >
-              💓 Pulse
-            </button>
-            <button
-              type="button"
-              className="chip-btn action"
-              onClick={() => handlePoke('groove')}
-            >
-              🎶 Groove
-            </button>
-            <button
-              type="button"
-              className="chip-btn action"
-              onClick={() => handlePoke('dizzy')}
-            >
-              🌀 Dizzy
-            </button>
-            <button
-              type="button"
-              className="chip-btn action"
-              onClick={() => handlePoke('recoil')}
-            >
-              ⚡ Recoil
-            </button>
-            <button
-              type="button"
-              className="chip-btn action"
-              onClick={() => handlePoke('celebrate')}
-            >
-              🎉 Celebrate
-            </button>
-            <button
-              type="button"
-              className="chip-btn action"
-              onClick={handleBlink}
-            >
-              👁️ Blink
-            </button>
-          </div>
-        </div>
       </div>
-
       {/* Live Telemetry HUD */}
       <TelemetryHUD
         gaze={liveGaze}
@@ -370,6 +224,7 @@ export function App() {
         expression={expression}
       />
 
+      </>}
       </main>
     </div>
   );

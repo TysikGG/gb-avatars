@@ -2,12 +2,14 @@ import { useState } from 'react';
 import { saveBlob } from '../react/svg';
 import type { AvatarOptions } from '../core';
 
-export function CodeSnippet({ options }: { options: AvatarOptions }) {
+export function CodeSnippet({ options, drag }: { options: AvatarOptions; drag: boolean }) {
   const [format, setFormat] = useState('React');
   const [message, setMessage] = useState('Copy');
   const json = JSON.stringify(options, null, 2);
+  const props = [drag && 'isDraggable', !['sleeping', 'showcase', 'turntable'].includes(options.state ?? '') && 'isFollowingPointer']
+    .filter(Boolean).join(' ');
   const code = format === 'React'
-    ? "import { Avatar } from 'gb-avatars';\n\nexport function MyBot() {\n  return <Avatar isFollowingPointer {..." + json + "} />;\n}"
+    ? "import { Avatar } from 'gb-avatars';\n\nexport function MyBot() {\n  return <Avatar " + props + " {..." + json + "} />;\n}"
     : format === 'JavaScript'
       ? "import { generateSVG } from 'gb-avatars/core';\n\nconst svg = generateSVG(" + json + ");"
       : json;

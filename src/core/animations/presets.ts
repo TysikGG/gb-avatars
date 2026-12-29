@@ -17,6 +17,15 @@ const LIFT_SCALE = 0.3;
 const NOD_PITCH = 16;
 
 export const PRESET_ANIMATIONS: Record<string, AnimationDefinition> = {
+  intro: {
+    duration: 1.65,
+    label: 'Intro',
+    evaluate: p => {
+      const t = 1 - p;
+      return { zoom: 1 - .92 * t ** 3 * Math.cos(9 * p), yaw: -360 * t ** 3,
+        roll: 22 * Math.sin(3 * Math.PI * p) * t, lift: -.5 * t ** 3 + .24 * Math.sin(Math.PI * p) * t };
+    }
+  },
   spin: {
     duration: (turns: number = 1) => 0.6 + 0.4 * (Math.max(1, Math.round(turns)) - 1),
     evaluate: (p, turns = 1) => ({

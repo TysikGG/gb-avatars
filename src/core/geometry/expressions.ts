@@ -174,9 +174,14 @@ export function createSymmetricEyes(eye: RuntimeEyeSpec): [RuntimeEyeSpec, Runti
 }
 
 /**
- * Exact analytical eye geometry pairs for all 9 avatar expressions
+ * Exact analytical eye geometry pairs for the built-in expressions
  */
 export const RUNTIME_EXPRESSION_EYES: Record<string, [RuntimeEyeSpec, RuntimeEyeSpec]> = {
+  angry: createSymmetricEyes(createCapsuleEye(.18, .52, 55, [0, 0], 0)),
+  suspicious: [createCapsuleEye(.15, .41, 79, [0, 0], 0), createCapsuleEye(.24, .4, 25, [.08, 0], 0)],
+  shy: createSymmetricEyes(createCapsuleEye(.18, .29, -16, [-.13, 0], 0)),
+  scared: createSymmetricEyes(createCapsuleEye(.19, .79, -12, [.06, 0], 0)),
+  curious: [createCapsuleEye(.37, .71, 8, [.09, 0], 0), createCapsuleEye(.24, .42, 0, [-.04, 0], 0)],
   neutral: createSymmetricEyes(createCapsuleEye(BASE_EYE_RADIUS, 0.57, 0, [0, 0], 0)),
   happy: createSymmetricEyes(
     createRawEye(
@@ -245,7 +250,7 @@ export interface ExpressionGeometry {
 }
 
 /**
- * Procedural geometric definitions for all 9 avatar expressions
+ * Procedural geometric definitions for the built-in expressions
  */
 export const EXPRESSION_SPECS: Record<string, ExpressionGeometry> = {
   neutral: {
@@ -315,3 +320,12 @@ export const EXPRESSION_SPECS: Record<string, ExpressionGeometry> = {
     }
   }
 };
+
+for (const name of ['angry', 'suspicious', 'shy', 'scared', 'curious']) {
+  const [left, right] = RUNTIME_EXPRESSION_EYES[name].map((eye): EyeShapeDef => {
+    const [x, y] = eye.pts[eye.pts.length - 1];
+    return { kind: 'capsule', width: 2 * eye.wid, height: 2 * (eye.wid + Math.hypot(x, y)),
+      angleDeg: Math.atan2(x, y) * 180 / Math.PI, offsetY: eye.off[0] };
+  });
+  EXPRESSION_SPECS[name] = { left, right };
+}

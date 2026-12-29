@@ -1,7 +1,7 @@
 # GB Avatars (gb-avatars) 🤖
 
 > **High-Performance Procedural 3D Vector Avatar Engine & React Library.**  
-> Pure CPU mathematical SVG rasterization, dynamic perspective eye tracking, natural blinking, 9 facial expressions, 120Hz sub-stepped spring physics, dynamic runtime config, and extensible Custom Shape & Animation APIs.  
+> Pure CPU mathematical SVG rasterization, dynamic perspective eye tracking, natural blinking, 14 facial expressions, 120Hz sub-stepped spring physics, dynamic runtime config, and extensible Custom Shape & Animation APIs.
 > **SVG rendering without Canvas or WebGL.** Optional browser PNG export uses Canvas 2D.
 
 **Preview branch** · The published npm package and [live demo](https://tysikgg.github.io/gb-avatars/) remain on the stable version. Download `avatar-preview` from the [latest successful preview run](https://github.com/TysikGG/gb-avatars/actions?query=branch%3Apreview%2Favatar-toolkit), unzip it and open `index.html`. To test the library in another project, install the included tarball with `npm install /path/to/gb-avatars-1.1.0.tgz`. Its version matches the stable package.
@@ -25,8 +25,8 @@
   - **13 Official Shapes**: `blob`, `cloud`, `square`, `sparkle`, `clover`, `heart`, `flower`, `teardrop`, `tablet`, `wedge`, `house`, `star`, `hex`.
   - **13 Extended Shapes**: `pebble`, `bean`, `egg`, `squircle`, `capsule`, `cylinder`, `gem`, `crystal`, `shield`, `dome`, `arch`, `leaf`, `pumpkin`.
 - 🌈 **11 Curated Color Palettes**: `white`, `brown`, `red`, `orange`, `yellow`, `green`, `cyan`, `blue`, `violet`, `magenta`, and `gray`, plus arbitrary custom HEX/RGB/CSS colors with procedural dual-tone lighting.
-- 🎭 **9 Facial Expressions**: `neutral`, `happy`, `surprised`, `inspecting`, `sad`, `sleepy`, `squinted`, `calm`, and `confused`.
-- 💫 **13 Interactive Poke Animations**: `spin`, `bounce`, `nod`, `shake`, `wiggle`, `hop`, `tilt`, `dizzy`, `pulse`, `wave`, `recoil`, `groove`, and `celebrate`.
+- 🎭 **14 Facial Expressions**: `neutral`, `happy`, `surprised`, `inspecting`, `sad`, `sleepy`, `squinted`, `calm`, `confused`, `angry`, `suspicious`, `shy`, `scared`, and `curious`.
+- 💫 **14 Interactive Poke Animations**: `spin`, `bounce`, `nod`, `shake`, `wiggle`, `hop`, `tilt`, `dizzy`, `pulse`, `wave`, `recoil`, `groove`, `celebrate`, and `intro`.
 - 👁️‍🗨️ **Organic Spontaneous Blinking**: Periodic randomized eyelid closing with smoothstep easing, peak hold, and elastic bounce reopening.
 - 🛠️ **Direct SVG & Custom Shape Extrusion**: Supply raw SVG strings, paths, or use `registerCustomShape` to extrude 2D vectors into full 3D beveled meshes with custom eye placement.
 - ⚙️ **Reactive Dynamic Engine Config**: 38 behavioral, temporal, and geometric parameters tunable in real-time via `updateEngineConfig()`.
@@ -119,7 +119,41 @@ export function Assistant() {
 
 For direct control, pass `state` or call `ref.current.setState()`. Spread both fields of `avatarProps` to keep React in sync with automatic transitions. `waking` returns to `idle` after 1.6 seconds of simulation, and `finished` and `failed` return after their clips. Pausing motion also pauses simulated time. Explicit hook timers use wall time.
 
-The 53 recipes cover 17 lifecycle states, 17 reactions, 13 morph states, 3 product states and 3 brand states. Inspect `LIFECYCLE_GROUPS`, `RECIPES_STATES` and `RECIPES_CLIPS` for the complete list. Some recipes reuse clips. Morph metadata is available but the renderer currently plays only the underlying motion and face.
+The studio organizes the controls by purpose. Existing state names and all 53 recipes remain available through `RECIPES_STATES` and `LIFECYCLE_GROUPS`. For example, Speaking selects `streaming`, Demo Loop selects `showcase` and 360° Rotation selects `turntable`. Repeating an imperative `setState` replays the activity. The studio also supports a full clip window in Timeline, based on the longest available clip or the total length of a fixed sequence.
+
+### Combine activity, face, reaction and effect
+
+```tsx
+import { useRef } from 'react';
+import { Avatar, type AvatarHandle } from 'gb-avatars';
+
+export function AssistantPreview() {
+  const avatar = useRef<AvatarHandle>(null);
+  return (
+    <>
+      <Avatar ref={avatar} state="coding" expression="auto" isDraggable
+        effect="progress" progress={0.65} />
+      <button onClick={() => avatar.current?.react('success')}>Success</button>
+      <button onClick={() => avatar.current?.poke('intro')}>Play entrance</button>
+    </>
+  );
+}
+```
+
+| Studio section | How it works |
+|---|---|
+| Agent Activity | Choose a persistent task. Reading scans lines, coding uses quick head movements and searching sweeps across the scene. |
+| Emotions | `auto` uses the state face or clip keyframes. A chosen expression, including `neutral`, persists across state changes. |
+| Reactions | `react()` pauses the activity clock, overrides the face briefly and resumes the activity. A newer reaction replaces the previous one. `onReactionEnd(type)` fires on completion. |
+| Animations | `poke()` adds motion. Custom animation definitions can return pitch, yaw, roll, lift, horizontal shift, relative zoom and squash. |
+| Effects | Omit `effect` for the state default or choose `none`, `orbit`, `radar`, `progress`, `loading`, `audio-wave` or `power-down`. Progress takes a fraction from 0 to 1. Audio Wave is procedural and uses no microphone. |
+| Presentation | Play Intro once or select a looping demo or rotation. Exit presentation returns to idle. |
+
+The eight temporary reactions are `success`, `failure`, `celebrate`, `laugh`, `approve`, `reject`, `alert` and `excited`. Legacy `state` recipes retain their own transition rules. The Core motion instance provides `react`, `setEffect`, `setDrag` and `cancelPokes`. Effects are part of the SVG and appear in frame exports. Passing `isDraggable` enables pointer capture, directional stretch and a spring return. It is opt-in in the library and enabled in the studio.
+
+### InDev
+
+Open **InDev** in the standalone preview or append `#indev` to its URL. Explore 24 preview-only experiments across Flight, Elastic, Rhythm and Illusions. Try Cosmic Dive, Jelly Drop, Breakdance and Phase Shift. Tune speed and intensity, pause on a frame, replay, or switch between Once, Loop and Shuffle. SVG and PNG capture the current pose. The experimental routines live in the studio and are excluded from the library build and share presets.
 
 ## Rendering controls
 
@@ -168,7 +202,7 @@ The handle captures the current pose. PNG and downloads require browser APIs. Fo
 | `color` | `string` | `'#00C972'` | Primary body color (hex, rgb, or named CSS color). |
 | `eyeColor` | `string` | `'#000000'` | Eye contour and pupil color. |
 | `size` | `number` | `120` | SVG width and height in pixels. |
-| `expression` | `Expression` | `'neutral'` | Facial expression (`neutral`, `happy`, `surprised`, `inspecting`, `sad`, `sleepy`, `squinted`, `calm`, `confused`). |
+| `expression` | `Expression` or `auto` | `auto` | Follow the clip or choose a persistent expression. |
 | `isFollowingPointer` | `boolean` | `false` | When true, avatar gaze dynamically tracks cursor movement across the window. |
 | `lookAt` | `[number, number] \| null` | `null` | Explicit manual normalized gaze `[x, y]` in range `[-1, 1]` ($+y$ is up). |
 | `isStatic` | `boolean` | `false` | When true, renders a single static resting frame without starting a `requestAnimationFrame` loop. Ideal for lists and avatar thumbnails. |

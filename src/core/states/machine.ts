@@ -114,7 +114,7 @@ export function createAgentStateMachine(
 
     currentClipName = nextClipName;
     if (motion.load) {
-      const isStartPhase = isResting || isFixedSequence();
+      const isStartPhase = isResting || isFixedSequence() || currentState !== 'idle';
       const phase = isStartPhase ? 0 : (options.firstPhase ?? prng());
       motion.load(clipRecipe, { phase, isPlaying: true });
     }
@@ -127,6 +127,7 @@ export function createAgentStateMachine(
 
     currentState = nextState;
     currentRecipe = nextRecipe;
+    currentClipName = null;
     stateElapsed = 0;
     stepIndex = 0;
 
@@ -160,7 +161,7 @@ export function createAgentStateMachine(
       return currentClipName;
     },
     setState(newState: AgentState) {
-      if (newState !== currentState && RECIPES_STATES[newState]) {
+      if (Object.prototype.hasOwnProperty.call(RECIPES_STATES, newState)) {
         transitionTo(newState);
       }
     },

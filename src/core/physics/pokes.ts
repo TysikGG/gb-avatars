@@ -17,6 +17,9 @@ export interface PokeState {
 export type ActivePoke = PokeState;
 
 export interface PokeOffset {
+  shift: number;
+  roll: number;
+  zoom: number;
   pitch: number;
   yaw: number;
   lift: number;
@@ -36,6 +39,7 @@ export function getPokeDuration(poke: string, turns: number = 1): number {
  * Calculates blended pitch, yaw, lift, and squash deformations across all active pokes.
  */
 export function computePokesOffset(pokes: PokeState[]): PokeOffset {
+  let shift = 0, roll = 0, zoom = 1;
   let pitch = 0;
   let yaw = 0;
   let lift = 0;
@@ -50,6 +54,9 @@ export function computePokesOffset(pokes: PokeState[]): PokeOffset {
     const progress = Math.min(1, item.t / duration);
 
     const res = anim.evaluate(progress, item.turns);
+    shift += res.shift ?? 0;
+    roll += res.roll ?? 0;
+    zoom *= res.zoom ?? 1;
     if (res.pitch) pitch += res.pitch;
     if (res.yaw) yaw += res.yaw;
     if (res.lift) lift += res.lift;
@@ -60,7 +67,7 @@ export function computePokesOffset(pokes: PokeState[]): PokeOffset {
   }
 
   return {
-    pitch,
+    shift, roll, zoom, pitch,
     yaw,
     lift,
     squash: [squashX, squashY]

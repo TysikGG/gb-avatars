@@ -1,3 +1,5 @@
+import type { Reaction } from './motion/behavior.js';
+export type AvatarEffect = 'none' | 'orbit' | 'radar' | 'progress' | 'loading' | 'audio-wave' | 'power-down';
 import type { DeepPartial, EngineConfig } from './config.js';
 import type {
   AgentState,
@@ -68,9 +70,10 @@ export type Expression =
   | 'sleepy'
   | 'squinted'
   | 'calm'
-  | 'confused';
+  | 'confused' | 'angry' | 'suspicious' | 'shy' | 'scared' | 'curious';
 
 export type PokeType =
+  | 'intro'
   | 'spin'
   | 'bounce'
   | 'nod'
@@ -87,6 +90,8 @@ export type PokeType =
   | (string & {});
 
 export interface AnimationResult {
+  shift?: number; // Horizontal offset in model units
+  zoom?: number; // Relative scale
   pitch?: number; // Euler X angle in degrees
   yaw?: number;   // Euler Y angle in degrees
   roll?: number;  // Euler Z angle in degrees
@@ -159,11 +164,16 @@ export interface MotionInstance {
   lookAtCoords?(coords: [number, number], options?: any): void;
   cancelLookAt?(): void;
   setZoom?(zoom: number): void;
+  react?(type: Reaction): void;
+  cancelPokes?(): void;
+  setEffect?(effect?: AvatarEffect, progress?: number): void;
+  setDrag?(delta: [number, number] | null): void;
   readonly state?: AgentState;
   setState?(state: AgentState): void;
 }
 
 export interface AvatarHandle {
+  react(type: Reaction): void;
   poke(type?: PokeType | string): void;
   blink(): void;
   setExpression(expression: Expression | string): void;
@@ -197,11 +207,15 @@ export interface AvatarOptions {
   size?: number;
   state?: AgentState;
   expression?: Expression | string;
+  effect?: AvatarEffect;
+  progress?: number;
   lookAt?: [number, number] | null;
 }
 
 export interface AvatarProps extends AvatarOptions {
   isFollowingPointer?: boolean;
+  isDraggable?: boolean;
+  onReactionEnd?: (type: Reaction) => void;
   performance?: PerformanceMode;
   fps?: number;
   pauseWhenHidden?: boolean;

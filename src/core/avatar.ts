@@ -80,7 +80,7 @@ export function prepareAvatar(options: AvatarOptions = {}) {
   const { body, ensure } = resolveBody(options, options.shape ?? defaults.shape, config);
   const appearance = getAvatarAppearance(options.color ?? defaults.color, options.eyeColor ?? defaults.eyeColor);
   const size = options.size ?? 120;
-  const id = options.idPrefix ?? 'gb-avatar-' + hash(JSON.stringify([body, size, options.seed, appearance, options.expression, options.state, options.lookAt, options.eyeGap, options.eyeShiftY, options.config])).toString(36);
+  const id = options.idPrefix ?? 'gb-avatar-' + hash(JSON.stringify([body, size, options.seed, options.effect, options.progress, appearance, options.expression, options.state, options.lookAt, options.eyeGap, options.eyeShiftY, options.config])).toString(36);
   const seed = options.seed === undefined ? undefined : hash(String(options.seed));
   const metrics = SHAPE_EYE_LAYOUTS[body];
   const layout = metrics && (seed !== undefined || options.eyeGap !== undefined || options.eyeShiftY !== undefined)
@@ -89,12 +89,13 @@ export function prepareAvatar(options: AvatarOptions = {}) {
       gap: options.eyeGap ?? metrics.gap * (seed === undefined ? 1 : 0.94 + ((seed >>> 16) % 13) / 100),
       shiftY: options.eyeShiftY ?? metrics.shiftY + (seed === undefined ? 0 : (((seed >>> 22) % 7) - 3) / 100)
     } : undefined;
-  function create(callbacks: Pick<MotionOptions, 'onStateChange' | 'onAnimationEnd' | 'isGazeAlways'> = {}) {
+  function create(callbacks: Pick<MotionOptions, 'onStateChange' | 'onReactionEnd' | 'onAnimationEnd' | 'isGazeAlways'> = {}) {
     const motion = createMotion({
       config: options.config ? config : undefined, body, seed, state: options.state,
       isGazeAlways: !!options.lookAt, ...callbacks
     });
-    if (options.expression && options.expression !== 'neutral') motion.setExpression(normalizeExpression(options.expression));
+    motion.setEffect?.(options.effect, options.progress);
+    if (options.expression && options.expression !== 'auto') motion.setExpression(normalizeExpression(options.expression));
     if (options.lookAt) motion.setGaze(options.lookAt);
     for (let i = 0; i < 15; i++) motion.advance(0.016);
     return motion;

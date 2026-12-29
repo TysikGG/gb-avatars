@@ -9,6 +9,7 @@ import { computeGaze } from '../core/physics/gaze.js';
 import { renderSvgTree } from '../core/rasterizer/svg-renderer.js';
 import type { AvatarHandle, AvatarProps as Options } from '../core/types.js';
 import { AvatarContext } from './AvatarProvider.js';
+import { useAvatarDrag } from './useAvatarDrag.js';
 import { subscribe } from './scheduler.js';
 import { patchSvg, saveBlob, toPNG } from './svg.js';
 
@@ -22,7 +23,7 @@ export interface AvatarProps extends Omit<Options, 'style' | 'onClick'>, HostPro
 export type GbAvatarProps = AvatarProps;
 export type GravatarProps = AvatarProps;
 
-function useReducedMotion(mode: AvatarProps['reducedMotion']) {
+export function useReducedMotion(mode: AvatarProps['reducedMotion']) {
   const [reduced, setReduced] = useState(false);
   useEffect(() => {
     if (mode !== 'system' || !window.matchMedia) return;
@@ -40,7 +41,7 @@ const limits = { quality: Infinity, balanced: 30, eco: 15, auto: 60, static: 0 }
 export const Avatar = forwardRef<AvatarHandle, AvatarProps>(function Avatar(props, ref) {
   const {
     shape, svg, seed, scale, eyeGap, eyeShiftY, color, eyeColor, size = 120,
-    state, expression = 'neutral', isFollowingPointer = false, lookAt = null,
+    state, expression = 'auto', effect, progress, isDraggable = false, onReactionEnd, isFollowingPointer = false, lookAt = null,
     isStatic, autoBlink = true, interactive = true, pokeOnClick = 'spin',
     onPoke, onStateChange, onReady, onAnimationStart, onAnimationEnd, onSettled, onBlink,
     config, idPrefix, performance = 'auto', fps, pauseWhenHidden = true,
@@ -61,15 +62,17 @@ export const Avatar = forwardRef<AvatarHandle, AvatarProps>(function Avatar(prop
   const [x, y] = lookAt ?? [];
   const prepared = useMemo(() => prepareAvatar({
     shape, svg, seed, scale, eyeGap, eyeShiftY, color, eyeColor, size, state,
-    expression, lookAt, config: local, idPrefix: id
-  }), [shape, svg, seed, scale, eyeGap, eyeShiftY, color, eyeColor, size, state, expression, x, y, configKey, id]);
+    expression, effect, progress, lookAt, config: local, idPrefix: id
+  }), [shape, svg, seed, scale, eyeGap, eyeShiftY, color, eyeColor, size, state, expression, effect, progress, x, y, configKey, id]);
 
   // Keep the simulation alive during prop changes. Callbacks always read committed props.
   const motion = useMemo(() => prepared.create({
     isGazeAlways: isFollowingPointer || !!lookAt,
     onStateChange: (next, prev) => latest.current.onStateChange?.(next, prev),
+    onReactionEnd: type => latest.current.onReactionEnd?.(type),
     onAnimationEnd: type => latest.current.onAnimationEnd?.(type)
   }), [seed, configKey]);
+  const suppressClick = useAvatarDrag(host, motion, isDraggable && !frozen);
   const hasManualGaze = !!lookAt;
   const [initial] = useState(() => ({ __html: prepared.svg(motion) }));
   const previous = useRef({ motion, prepared, state, expression, x, y, isFollowingPointer });
@@ -87,8 +90,9 @@ export const Avatar = forwardRef<AvatarHandle, AvatarProps>(function Avatar(prop
     const prev = previous.current;
     const same = prev.motion === motion;
     if (same && prev.prepared.body !== prepared.body) motion.setBody(prepared.body, { isInstant: true });
-    if (same && prev.state !== state && state) motion.setState?.(state);
-    if (same && prev.expression !== expression) motion.setExpression(normalizeExpression(expression));
+    motion.setEffect?.(effect, progress);
+    if (same && prev.state !== state && state && motion.state !== state) motion.setState?.(state);
+    if (same && prev.expression !== expression) motion.setExpression(expression === 'auto' ? 'auto' : normalizeExpression(expression));
     motion.setGazeAlways?.(isFollowingPointer || !!lookAt);
     if (same && (prev.x !== x || prev.y !== y || prev.isFollowingPointer !== isFollowingPointer)) {
       motion.setGaze(lookAt);
@@ -154,7 +158,8 @@ export const Avatar = forwardRef<AvatarHandle, AvatarProps>(function Avatar(prop
 
   useImperativeHandle(ref, () => ({
     poke, blink,
-    setExpression: expr => motion.setExpression(normalizeExpression(expr)),
+    react: type => { if (!frozen) motion.react?.(type); },
+    setExpression: expr => motion.setExpression(expr === 'auto' ? 'auto' : normalizeExpression(expr)),
     setState: next => motion.setState?.(next),
     getState: () => motion.state ?? 'idle',
     setGaze: gaze => motion.setGaze(gaze),
@@ -178,6 +183,10 @@ export const Avatar = forwardRef<AvatarHandle, AvatarProps>(function Avatar(prop
       aria-label={clickable ? 'Avatar' : undefined} aria-hidden={decorative || undefined}
       tabIndex={clickable ? 0 : undefined}
       onClick={event => {
+        if (suppressClick.current && event.detail > 0) {
+          suppressClick.current = false;
+          return;
+        }
         if (interactive && pokeOnClick) poke(pokeOnClick);
         onClick?.(event);
       }}
@@ -191,7 +200,8 @@ export const Avatar = forwardRef<AvatarHandle, AvatarProps>(function Avatar(prop
       style={{
         display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
         width: size, height: size, lineHeight: 0, position: 'relative',
-        userSelect: 'none', WebkitUserSelect: 'none', cursor: clickable ? 'pointer' : 'default', ...style
+        userSelect: 'none', WebkitUserSelect: 'none', cursor: isDraggable && !frozen ? 'grab' : clickable ? 'pointer' : 'default',
+        touchAction: isDraggable && !frozen ? 'none' : undefined, ...style
       }} {...rest}>
       <div ref={canvas} className="avatar-canvas gb-avatar-canvas gravatar-canvas"
         aria-hidden="true" suppressHydrationWarning={!!svg || /^\s*(<|[Mm]\s*[\d.-])/.test(shape ?? '')}

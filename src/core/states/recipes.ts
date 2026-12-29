@@ -209,7 +209,8 @@ export const RECIPES_STATES: Record<string, StateRecipe> = {
     "clips": [
       "Blocked_B"
     ],
-    "next": "idle"
+    "next": "idle",
+    "face": "sad"
   },
   "sleeping": {
     "clips": [
@@ -228,22 +229,26 @@ export const RECIPES_STATES: Record<string, StateRecipe> = {
   "happy": {
     "clips": [
       "Done_A"
-    ]
+    ],
+    "face": "happy"
   },
   "excited": {
     "clips": [
       "Done_C"
-    ]
+    ],
+    "face": "happy"
   },
   "laughing": {
     "clips": [
       "Done_B"
-    ]
+    ],
+    "face": "happy"
   },
   "proud": {
     "clips": [
       "Marketing_B"
-    ]
+    ],
+    "face": "happy"
   },
   "curious": {
     "clips": [
@@ -260,7 +265,7 @@ export const RECIPES_STATES: Record<string, StateRecipe> = {
     "clips": [
       "Idle_D"
     ],
-    "face": "calm"
+    "face": "shy"
   },
   "surprised": {
     "clips": [
@@ -272,40 +277,43 @@ export const RECIPES_STATES: Record<string, StateRecipe> = {
     "clips": [
       "Idle_D"
     ],
-    "face": "squinted"
+    "face": "suspicious"
   },
   "angry": {
     "clips": [
       "Blocked_A"
     ],
-    "face": "squinted"
+    "face": "angry"
   },
   "confused": {
     "clips": [
       "Blocked_A"
-    ]
+    ],
+    "face": "confused"
   },
   "sad": {
     "clips": [
       "Blocked_B"
-    ]
+    ],
+    "face": "sad"
   },
   "drowsy": {
     "clips": [
       "Blocked_C"
-    ]
+    ],
+    "face": "sleepy"
   },
   "bored": {
     "clips": [
       "Idle_B"
     ],
-    "face": "sleepy"
+    "face": "calm"
   },
   "scared": {
     "clips": [
       "Idle_D"
     ],
-    "face": "surprised"
+    "face": "scared"
   },
   "celebrate": {
     "clips": [
@@ -347,7 +355,7 @@ export const RECIPES_STATES: Record<string, StateRecipe> = {
     "clips": [
       "Idle_B"
     ],
-    "morph": "progress"
+    "morph": "loading"
   },
   "dictating": {
     "clips": [

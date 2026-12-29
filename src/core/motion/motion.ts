@@ -9,19 +9,22 @@
  * - Multi-body shape transitions with spring-weighted interpolation
  */
 
-import type { MotionInstance, AgentState } from '../types.js';
+import { activityPose, REACTIONS, type Reaction } from './behavior.js';
+import { normalizeExpression } from '../expressions.js';
+import type { MotionInstance, AgentState, AvatarEffect } from '../types.js';
 import type { AgentStateMachine } from '../states/types.js';
 import { createAgentStateMachine } from '../states/machine.js';
 import { createSpring, stepSpring, computeBlend } from '../physics/spring.js';
 import { getPokeDuration, computePokesOffset, type ActivePoke } from '../physics/pokes.js';
 import { computeGazeOrientation } from '../physics/gaze.js';
-import { quatFromEuler, DEG2RAD } from '../math/quat.js';
+import { quatFromEuler, quatNorm, DEG2RAD, type Quat } from '../math/quat.js';
 import { clamp, easeInOutCubic } from '../math/easing.js';
 import { RUNTIME_EXPRESSION_EYES, type RuntimeEyeSpec } from '../geometry/expressions.js';
 import { getEngineConfig, type EngineConfig } from '../config.js';
 
 export interface MotionOptions {
   config?: EngineConfig;
+  onReactionEnd?: (type: Reaction) => void;
   onAnimationEnd?: (type: string) => void;
   body?: string;
   isGazeAlways?: boolean;
@@ -378,12 +381,22 @@ export function createMotion(options: MotionOptions = {}): MotionInstance {
   let loopCount = 0;
 
   let currentClip: MotionClip = REST_CLIP;
-  let activeBridge: MotionClip | null = null;
+  type Pose = { quat: Quat; offset: [number, number]; squash: [number, number]; zoom: number };
+  let lastPose: Pose | undefined;
+  let bridge: { from: Pose; elapsed: number } | undefined;
   let savedClipInfo: { clip: MotionClip; name: string } | null = null;
   let isLooping = true;
 
   let activePokes: ActivePoke[] = [];
   let heldExpression: string | null = null;
+  let manualFace: string | null = null;
+  let reaction: { type: Reaction; elapsed: number } | null = null;
+  let drag: [number, number] | null = null;
+  let stateTime = 0;
+  let effectTime = 0;
+  let effect: AvatarEffect | undefined;
+  let morph: string | null = null;
+  let progress = 0.65;
   let pendingBlinkAction: (() => void) | null = null;
   let lookTransition: { t: number; fromRot: [number, number, number]; toRot: [number, number, number]; fromPos: [number, number]; toPos: [number, number] } | null = null;
   let stateMachine: AgentStateMachine | null = null;
@@ -398,6 +411,24 @@ export function createMotion(options: MotionOptions = {}): MotionInstance {
     hold: 0
   };
 
+  // A reaction temporarily overrides the face. The caller's choice survives state changes.
+  const syncFace = (previousTime?: number, seek = false, throughBlink = false) => {
+    let clipFace = 'neutral';
+    let blink = false;
+    for (const key of currentClip.expression) {
+      if (key.t > currentTime) break;
+      if (key.v === 'blink') {
+        if (previousTime !== undefined && key.t > previousTime) blink = true;
+      } else clipFace = normalizeExpression(key.v);
+    }
+    const next = reaction ? REACTIONS[reaction.type].face : manualFace ?? heldExpression ?? clipFace;
+    if (seek) exprState.seek([{ t: 0, v: next }], 0);
+    else if (exprState.name !== next) {
+      if (throughBlink) exprState.lidMorph(next);
+      else exprState.morph(next);
+    } else if (blink && !reaction) exprState.blink();
+  };
+
   const syncTracks = () => {
     const pos = sampleTrack(currentClip.position, currentTime);
     posOffset = pos ? [pos[0], pos[1]] : [0, 0];
@@ -409,6 +440,7 @@ export function createMotion(options: MotionOptions = {}): MotionInstance {
     squashScale = sq ? [sq[0], sq[1]] : [1, 1];
 
     const zm = sampleTrack(currentClip.zoom, currentTime);
+    if (!zm) currentZoom = config().motion.defaultZoom * zoomMul;
     if (zm) {
       const minZ = config().motion?.minZoom ?? 0.25;
       const maxZ = config().motion?.maxZoom ?? 2.5;
@@ -525,7 +557,7 @@ export function createMotion(options: MotionOptions = {}): MotionInstance {
         isPaused ||
         (gaze.hold === (gaze.isHeld ? 1 : 0) && (!gaze.isHeld || (gaze.cx === gaze.x && gaze.cy === gaze.y)));
       return (
-        !isPlaying &&
+        !isPlaying && !reaction && !drag && (!effect || effect === 'none' || effect === 'progress') &&
         activePokes.length === 0 &&
         blendedBodies.length === 0 &&
         lookTransition == null &&
@@ -537,6 +569,8 @@ export function createMotion(options: MotionOptions = {}): MotionInstance {
     },
 
     load(clipData: any, { isPlaying: play = true, phase = 0 }: any = {}) {
+      if (lastPose && stateMachine && isPlaying) bridge = { from: lastPose, elapsed: 0 };
+      isPaused = false;
       currentClip = {
         duration: clipData.duration || 1,
         body: clipData.body ?? currentBody,
@@ -546,7 +580,7 @@ export function createMotion(options: MotionOptions = {}): MotionInstance {
         position: (clipData.tracks?.position || []).map((k: any) => ({ t: k.t, v: k.v, ease: k.ease })),
         rotation: (clipData.tracks?.rotation || []).map((k: any) => ({ t: k.t, v: k.v, ease: k.ease })),
         squash: (clipData.tracks?.squash || []).map((k: any) => ({ t: k.t, v: k.v, ease: k.ease })),
-        zoom: (clipData.tracks?.zoom || []).map((k: any) => ({ t: k.t, v: k.v, ease: k.ease })),
+        zoom: (clipData.tracks?.zoom ?? clipData.tracks?.scale ?? []).map((k: any) => ({ t: k.t, v: k.v, ease: k.ease })),
         lids: (clipData.tracks?.lids || []).map((k: any) => ({ t: k.t, v: k.v, ease: k.ease })),
         expression: (clipData.tracks?.expression || []).map((k: any) => ({ t: k.t, v: k.v, ease: k.ease, cut: k.cut }))
       };
@@ -555,6 +589,7 @@ export function createMotion(options: MotionOptions = {}): MotionInstance {
       isPlaying = play;
       currentTime = phase > 0 ? phase * currentClip.duration : 0;
       syncTracks();
+      syncFace();
     },
 
     play() {
@@ -570,7 +605,9 @@ export function createMotion(options: MotionOptions = {}): MotionInstance {
     stop() {
       isPlaying = false;
       currentTime = 0;
+      bridge = undefined;
       syncTracks();
+      syncFace(undefined, true);
     },
 
     rest() {
@@ -578,18 +615,18 @@ export function createMotion(options: MotionOptions = {}): MotionInstance {
       isPlaying = false;
       currentClip = REST_CLIP;
       currentTime = 0;
+      bridge = undefined;
       syncTracks();
+      syncFace(undefined, true);
     },
 
     seek(time: number) {
       currentTime = time;
+      bridge = undefined;
       lookTransition = null;
       pendingBlinkAction = null;
       syncTracks();
-      exprState.seek(currentClip.expression, time);
-      if (heldExpression != null) {
-        exprState.seek([{ t: 0, v: heldExpression }], 0);
-      }
+      syncFace(undefined, true);
     },
 
     setBody(body: string, { isInstant = false } = {}) {
@@ -603,21 +640,34 @@ export function createMotion(options: MotionOptions = {}): MotionInstance {
       }
     },
 
-    setMorph(_options?: any) {},
+    setMorph(name?: string) {
+      morph = name ?? null;
+      stateTime = 0;
+    },
+
+    setEffect(next, value) {
+      if (effect !== next) effectTime = 0;
+      effect = next;
+      progress = Number.isFinite(value) ? clamp(value!, 0, 1) : .65;
+    },
+
+    setDrag(delta) { drag = delta; },
+    cancelPokes() { activePokes = []; },
+
+    react(type) {
+      if (!Object.prototype.hasOwnProperty.call(REACTIONS, type)) return;
+      reaction = { type, elapsed: 0 };
+      syncFace();
+    },
 
     setExpression(expr: string, { isThroughBlink = false } = {}) {
-      if (isThroughBlink) {
-        exprState.lidMorph(expr);
-      } else {
-        exprState.morph(expr);
-      }
+      manualFace = expr === 'auto' ? null : normalizeExpression(expr);
+      syncFace(undefined, false, isThroughBlink);
     },
 
     holdFace(expr: string | null) {
-      if (expr !== heldExpression) {
-        heldExpression = expr;
-        exprState.morph(expr ?? 'neutral');
-      }
+      heldExpression = expr;
+      syncFace();
     },
 
     poke(type: string, { turns = 1 } = {}) {
@@ -668,11 +718,27 @@ export function createMotion(options: MotionOptions = {}): MotionInstance {
       const stepDt = Math.min(dt, maxDt);
       updateGaze(stepDt);
 
-      if (stateMachine) {
-        stateMachine.advance(stepDt);
+      if (isPaused) return;
+      if (bridge) {
+        bridge.elapsed += stepDt;
+        if (bridge.elapsed >= config().motion.bridgeDuration) bridge = undefined;
+      }
+      effectTime += stepDt;
+      if (reaction) {
+        reaction.elapsed += stepDt;
+        if (reaction.elapsed >= REACTIONS[reaction.type].duration) {
+          const finished = reaction.type;
+          reaction = null;
+          syncFace();
+          options.onReactionEnd?.(finished);
+        }
+      } else {
+        stateTime += stepDt;
+        stateMachine?.advance(stepDt);
       }
 
-      if (isPlaying) {
+      if (isPlaying && !reaction) {
+        const previousTime = currentTime;
         currentTime += stepDt;
         if (currentTime >= currentClip.duration) {
           if (isLooping) {
@@ -684,6 +750,7 @@ export function createMotion(options: MotionOptions = {}): MotionInstance {
           }
         }
         syncTracks();
+        syncFace(previousTime > currentTime ? -1 : previousTime);
       }
 
       if (lookTransition != null) {
@@ -745,14 +812,16 @@ export function createMotion(options: MotionOptions = {}): MotionInstance {
       const gazeHold = gazeFactor * gaze.hold;
       const pokeOffset = computePokesOffset(activePokes);
 
+      const pose = activityPose(stateMachine?.state, stateTime);
+      let zoom = currentZoom * pokeOffset.zoom;
       const targetRot: [number, number, number] = [
         rotEuler[0] + (gazeOffset ? gazeOffset.rx * gazeHold : 0) + pokeOffset.pitch,
         rotEuler[1] + (gazeOffset ? gazeOffset.ry * gazeHold : 0) + pokeOffset.yaw,
-        rotEuler[2]
+        rotEuler[2] + pokeOffset.roll
       ];
 
       const targetPos: [number, number] = [
-        posOffset[0] + (gazeOffset ? gazeOffset.px * gazeHold : 0),
+        posOffset[0] + pokeOffset.shift + (gazeOffset ? gazeOffset.px * gazeHold : 0),
         posOffset[1] + (gazeOffset ? gazeOffset.py * gazeHold : 0) + pokeOffset.lift
       ];
 
@@ -761,20 +830,57 @@ export function createMotion(options: MotionOptions = {}): MotionInstance {
         squashScale[1] * pokeOffset.squash[1]
       ];
 
-      const quat = quatFromEuler(
+      const layers = [pose];
+      if (reaction) {
+        const definition = REACTIONS[reaction.type];
+        const p = reaction.elapsed / definition.duration;
+        layers.push(definition.pose(p, Math.sin(Math.PI * p)));
+      }
+      if (drag) layers.push({ yaw: drag[0] * 24, pitch: drag[1] * 20, roll: -drag[0] * 16,
+        squash: [1 + .16 * Math.abs(drag[0]), 1 + .16 * Math.abs(drag[1])], zoom: .92 });
+      for (const layer of layers) {
+        targetRot[0] += layer.pitch ?? 0;
+        targetRot[1] += layer.yaw ?? 0;
+        targetRot[2] += layer.roll ?? 0;
+        targetPos[0] += layer.shift ?? 0;
+        targetPos[1] += layer.lift ?? 0;
+        targetSquash[0] *= layer.squash?.[0] ?? 1;
+        targetSquash[1] *= layer.squash?.[1] ?? 1;
+        zoom *= layer.zoom ?? 1;
+      }
+      const lids = getLids();
+      const eyes = exprState.eyes();
+      let quat = quatFromEuler(
         targetRot[0] * DEG2RAD,
         targetRot[1] * DEG2RAD,
         targetRot[2] * DEG2RAD
       );
 
+      if (bridge && config().motion.bridgeDuration > 0) {
+        const { from, elapsed } = bridge;
+        const alpha = easeInOutCubic(Math.min(1, elapsed / config().motion.bridgeDuration));
+        const mix = (a: number, b: number) => a + alpha * (b - a);
+        // Keep both quaternions on the same hemisphere for the shortest rotation.
+        const sign = from.quat.reduce((dot, v, i) => dot + v * quat[i], 0) < 0 ? -1 : 1;
+        quat = quatNorm(quat.map((v, i) => mix(from.quat[i], v * sign)) as Quat);
+        zoom = mix(from.zoom, zoom);
+        for (let i = 0; i < 2; i++) {
+          targetPos[i] = mix(from.offset[i], targetPos[i]);
+          targetSquash[i] = mix(from.squash[i], targetSquash[i]);
+        }
+      }
+      lastPose = { quat, offset: targetPos, squash: targetSquash, zoom };
       return {
         body: currentBody,
         quat,
-        zoom: currentZoom,
+        zoom,
         offset: targetPos,
         squash: targetSquash,
         squashAnchor,
-        eyes: exprState.eyes(),
+        eyes: lids ? eyes.map(eye => applyBlinkDeformation(eye, lids)) : eyes,
+        effect: effect ?? morph,
+        effectTime: effect ? effectTime : stateTime,
+        progress,
         glow: null,
         inspectWeight: exprState.inspectWeight(),
         bodies: getBlendedBodies(),

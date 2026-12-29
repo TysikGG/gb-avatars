@@ -110,3 +110,5 @@ export type {
 } from './types.js';
 
 export { generateAvatar, generateSVG, type GeneratedAvatar } from './avatar.js';
+export { REACTIONS, type Reaction } from './motion/behavior.js';
+export type { AvatarEffect } from './types.js';
