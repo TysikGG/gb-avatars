@@ -29,6 +29,16 @@ try {
   await expect(page.locator('output')).toHaveText('idle');
   expect(await page.evaluate(() => window.firstMotion === window.avatar.current.getMotion()
     && window.firstSVG === document.querySelector('svg') && window.avatar.current.getState() === 'idle')).toBe(true);
+  const elapsed = await page.evaluate(async () => {
+    const start = window.firstMotion.time;
+    for (let i = 0; i < 15; i++) {
+      await new Promise(requestAnimationFrame);
+      window.setLookAt([i / 15, 0.5]);
+    }
+    window.setLookAt(null);
+    return Math.abs(window.firstMotion.time - start);
+  });
+  expect(elapsed).toBeGreaterThan(0.05);
   await page.getByRole('button').press('Enter');
   await page.waitForFunction(() => window.events.includes('end spin'), undefined, { timeout: 5000 });
   expect(await page.evaluate(() => window.events)).toEqual(['start spin', 'end spin']);

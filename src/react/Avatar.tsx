@@ -70,6 +70,7 @@ export const Avatar = forwardRef<AvatarHandle, AvatarProps>(function Avatar(prop
     onStateChange: (next, prev) => latest.current.onStateChange?.(next, prev),
     onAnimationEnd: type => latest.current.onAnimationEnd?.(type)
   }), [seed, configKey]);
+  const hasManualGaze = !!lookAt;
   const [initial] = useState(() => ({ __html: prepared.svg(motion) }));
   const previous = useRef({ motion, prepared, state, expression, x, y, isFollowingPointer });
   const settled = useRef(motion.isSettled);
@@ -77,6 +78,10 @@ export const Avatar = forwardRef<AvatarHandle, AvatarProps>(function Avatar(prop
     if (!canvas.current) return;
     patchSvg(canvas.current, renderSvgTree(prepared.frame(motion), prepared.appearance, size, id));
   };
+
+  // Continuous lookAt or color updates must not reset the frame clock or blink timer.
+  const drawRef = useRef(draw);
+  useEffect(() => { drawRef.current = draw; });
 
   useEffect(() => {
     const prev = previous.current;
@@ -117,7 +122,7 @@ export const Avatar = forwardRef<AvatarHandle, AvatarProps>(function Avatar(prop
     const cap = fps && fps > 0 ? Math.max(fps, 1) : limits[performance];
     return subscribe({
       element: host.current, pauseHidden: pauseWhenHidden, pauseOffscreen: pauseWhenOffscreen,
-      pointer: isFollowingPointer && !lookAt ? event => {
+      pointer: isFollowingPointer && !hasManualGaze ? event => {
         if (!host.current) return;
         motion.setGaze(event ? computeGaze(host.current.getBoundingClientRect(),
           { x: event.clientX, y: event.clientY }, prepared.config.gaze.defaultGazeScale) : null);
@@ -134,19 +139,18 @@ export const Avatar = forwardRef<AvatarHandle, AvatarProps>(function Avatar(prop
           untilBlink = 2500 + Math.random() * 3000;
         }
         if (motion.isSettled && settled.current) return;
-        const wasMoving = !motion.isSettled || !settled.current;
         let dt = Math.min(elapsed / 1000, Math.max(0.1, 1 / rate));
         do {
           const step = Math.min(dt, 0.1);
           motion.advance(step);
           dt -= step;
         } while (dt > 1e-6);
-        draw();
-        if (wasMoving && motion.isSettled) latest.current.onSettled?.();
+        drawRef.current();
+        if (motion.isSettled) latest.current.onSettled?.();
         settled.current = motion.isSettled;
       }
     });
-  }, [motion, prepared, frozen, autoBlink, fps, performance, pauseWhenHidden, pauseWhenOffscreen, isFollowingPointer]);
+  }, [motion, frozen, autoBlink, fps, performance, pauseWhenHidden, pauseWhenOffscreen, isFollowingPointer, hasManualGaze, prepared.config.gaze.defaultGazeScale]);
 
   useImperativeHandle(ref, () => ({
     poke, blink,
