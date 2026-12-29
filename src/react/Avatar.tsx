@@ -9,7 +9,6 @@ import { computeGaze } from '../core/physics/gaze.js';
 import { renderSvgTree } from '../core/rasterizer/svg-renderer.js';
 import type { AvatarHandle, AvatarProps as Options } from '../core/types.js';
 import { AvatarContext } from './AvatarProvider.js';
-import { useAvatarDrag } from './useAvatarDrag.js';
 import { subscribe } from './scheduler.js';
 import { patchSvg, saveBlob, toPNG } from './svg.js';
 
@@ -41,7 +40,7 @@ const limits = { quality: Infinity, balanced: 30, eco: 15, auto: 60, static: 0 }
 export const Avatar = forwardRef<AvatarHandle, AvatarProps>(function Avatar(props, ref) {
   const {
     shape, svg, seed, scale, eyeGap, eyeShiftY, color, eyeColor, size = 120,
-    state, expression = 'auto', isDraggable = false, onReactionEnd, isFollowingPointer = false, lookAt = null,
+    state, expression = 'auto', onReactionEnd, isFollowingPointer = false, lookAt = null,
     isStatic, autoBlink = true, interactive = true, pokeOnClick = 'spin',
     onPoke, onStateChange, onReady, onAnimationStart, onAnimationEnd, onSettled, onBlink,
     config, idPrefix, performance = 'auto', fps, pauseWhenHidden = true,
@@ -72,7 +71,6 @@ export const Avatar = forwardRef<AvatarHandle, AvatarProps>(function Avatar(prop
     onReactionEnd: type => latest.current.onReactionEnd?.(type),
     onAnimationEnd: type => latest.current.onAnimationEnd?.(type)
   }), [seed, configKey]);
-  const suppressClick = useAvatarDrag(host, motion, isDraggable && !frozen);
   const hasManualGaze = !!lookAt;
   const [initial] = useState(() => ({ __html: prepared.svg(motion) }));
   const previous = useRef({ motion, prepared, state, expression, x, y, isFollowingPointer });
@@ -182,10 +180,6 @@ export const Avatar = forwardRef<AvatarHandle, AvatarProps>(function Avatar(prop
       aria-label={clickable ? 'Avatar' : undefined} aria-hidden={decorative || undefined}
       tabIndex={clickable ? 0 : undefined}
       onClick={event => {
-        if (suppressClick.current && event.detail > 0) {
-          suppressClick.current = false;
-          return;
-        }
         if (interactive && pokeOnClick) poke(pokeOnClick);
         onClick?.(event);
       }}
@@ -199,8 +193,8 @@ export const Avatar = forwardRef<AvatarHandle, AvatarProps>(function Avatar(prop
       style={{
         display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
         width: size, height: size, lineHeight: 0, position: 'relative',
-        userSelect: 'none', WebkitUserSelect: 'none', cursor: isDraggable && !frozen ? 'grab' : clickable ? 'pointer' : 'default',
-        touchAction: isDraggable && !frozen ? 'none' : undefined, ...style
+        userSelect: 'none', WebkitUserSelect: 'none', cursor: clickable ? 'pointer' : 'default',
+        ...style
       }} {...rest}>
       <div ref={canvas} className="avatar-canvas gb-avatar-canvas gravatar-canvas"
         aria-hidden="true" suppressHydrationWarning={!!svg || /^\s*(<|[Mm]\s*[\d.-])/.test(shape ?? '')}

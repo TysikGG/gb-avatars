@@ -8,7 +8,6 @@ export function readPreset(): AvatarProps {
     const data = JSON.parse(raw);
     const config = mergeConfig(getEngineConfig(), data.config);
     return {
-      isDraggable: data.isDraggable !== false,
       seed: typeof data.seed === 'string' ? data.seed : undefined,
       shape: typeof data.shape === 'string' && (ALL_BUILTIN_SHAPES.includes(data.shape) || /^\s*(<|[Mm]\s*[\d.-])/.test(data.shape))
         ? data.shape : undefined,

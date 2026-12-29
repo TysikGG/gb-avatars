@@ -23,7 +23,6 @@ export function activityPose(state: AgentState | undefined, t: number): Animatio
     case 'sad': case 'failed': return { lift: -.13 + .025 * breath, pitch: 5 * sin(4 * t), squash: [1.04, .91] };
     case 'confused': return { roll: 17 * sin(3.2 * t) };
     case 'humming': return { roll: 10 * sin(t * 5), lift: .07 * sin(t * 10) };
-    case 'dragging': return { roll: 14 * sin(t * 4), squash: [.85, 1.16] };
     // Older state names use only head movement, posture and eye direction.
     case 'orbit': return { yaw: 22 * cos(t * 2), pitch: 16 * sin(t * 2), roll: 7 * cos(t * 2) };
     case 'radar': return { yaw: 42 * sin(t * 2), pitch: -6, roll: -8 * sin(t * 2) };

@@ -165,7 +165,6 @@ export interface MotionInstance {
   setZoom?(zoom: number): void;
   react?(type: Reaction): void;
   cancelPokes?(): void;
-  setDrag?(delta: [number, number] | null): void;
   readonly state?: AgentState;
   setState?(state: AgentState): void;
 }
@@ -210,7 +209,6 @@ export interface AvatarOptions {
 
 export interface AvatarProps extends AvatarOptions {
   isFollowingPointer?: boolean;
-  isDraggable?: boolean;
   onReactionEnd?: (type: Reaction) => void;
   performance?: PerformanceMode;
   fps?: number;

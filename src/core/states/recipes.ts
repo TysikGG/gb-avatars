@@ -419,7 +419,7 @@ export const RECIPES_STATES: Record<string, StateRecipe> = {
   },
   "dragging": {
     "clips": [
-      "Idle_B"
+      "Idle_A"
     ],
     "face": "surprised"
   },

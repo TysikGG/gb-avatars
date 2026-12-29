@@ -25,7 +25,6 @@ export function App() {
   const color = selectedColor ?? generated.color;
   const [expression, setExpression] = useState(initial.expression ?? 'auto');
   const [reaction, setReaction] = useState<Reaction>();
-  const [drag, setDrag] = useState(initial.isDraggable ?? true);
   const { state: agentState, setState: setAgentState, avatarProps } = useAgentAvatar({ initialState: initial.state });
   const [mode, setMode] = useState<PerformanceMode>('auto');
   const [message, setMessage] = useState('');
@@ -37,7 +36,7 @@ export function App() {
     expression, size: 192, config: diff ?? undefined };
 
   async function share() {
-    const hash = new URLSearchParams({ avatar: JSON.stringify({ ...options, isDraggable: drag }) }).toString();
+    const hash = new URLSearchParams({ avatar: JSON.stringify(options) }).toString();
     location.hash = hash;
     try {
       await navigator.clipboard.writeText(location.href);
@@ -95,14 +94,13 @@ export function App() {
         <div
           ref={heroHostRef}
           className="avatar-stage"
-          title={drag ? 'Drag to stretch, release to spring back, or click to spin' : 'Click to spin'}
+          title="Click to spin"
         >
           <Avatar
             ref={heroRef}
             key={inDev ? 'lab' : 'studio'}
             {...heroOptions}
             performance={inDev ? lab.paused ? 'static' : 'auto' : mode}
-            isDraggable={drag}
             reducedMotion={allowMotion ? 'never' : 'system'}
             onAnimationEnd={lab.onEnd}
             onReady={() => { setReaction(undefined); if (inDev && !lab.paused && !lab.ended) lab.start(); }}
@@ -116,7 +114,6 @@ export function App() {
 
         <div className="tool-row">
           <span className="live-state" aria-live="polite">{inDev ? lab.item.name : reaction ?? agentState}</span>
-          <button className="chip-btn" aria-pressed={drag} onClick={() => setDrag(!drag)}>Drag</button>
           {!inDev && <select aria-label="Performance" value={mode} onChange={e => setMode(e.target.value as PerformanceMode)}>
             {['auto', 'quality', 'balanced', 'eco', 'static'].map(value => <option key={value}>{value}</option>)}
           </select>}
@@ -139,7 +136,7 @@ export function App() {
           {allowMotion ? 'Restore reduced motion' : 'Enable motion in preview'}</button>}
         {message && <small role="status">{message}</small>}
       </div>
-      {!inDev && <CodeSnippet options={options} drag={drag} />}
+      {!inDev && <CodeSnippet options={options} />}
       </aside>
       <main className="studio-column">
       <div className="stage-card">

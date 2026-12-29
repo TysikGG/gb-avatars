@@ -254,7 +254,6 @@ body {
 .behavior .chips-group { justify-content: flex-start; }
 .chip-btn[aria-pressed=true] { border-color: #4a9cf5; background: #193960; color: #def1ff; }
 .chip-btn:disabled { opacity: .48; cursor: default; }
-.avatar-host[data-dragging] { cursor: grabbing !important; position: relative; z-index: 4; }
 .preview-column { z-index: 2; }
 .lab-tab { color: #c1a8ff; }
 .lab-tab.active { background: #39295e; color: #e4d7ff; }

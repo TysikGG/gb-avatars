@@ -115,13 +115,14 @@ try {
   await expect(page.getByRole('heading', { name: 'Effects' })).toHaveCount(0);
   await button('Searching').click();
   await expect(hero.locator('svg')).not.toHaveAttribute('data-effect');
+  await expect(button('Drag')).toHaveCount(0);
   await hero.scrollIntoViewIfNeeded();
   const box = await hero.boundingBox();
   await page.mouse.move(box.x + 60, box.y + 60);
   await page.mouse.down();
   await page.mouse.move(box.x + 130, box.y + 85, { steps: 6 });
-  await expect(hero).toHaveAttribute('data-dragging', 'true');
-  expect((await hero.boundingBox()).x).toBeGreaterThan(box.x + 50);
+  await expect(hero).toHaveCSS('translate', 'none');
+  await expect(hero).toHaveCSS('touch-action', 'auto');
   await page.mouse.up();
   await expect.poll(async () => Math.abs((await hero.boundingBox()).x - box.x)).toBeLessThan(1);
   for (const format of ['SVG', 'PNG']) {

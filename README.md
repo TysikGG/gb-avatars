@@ -131,7 +131,7 @@ export function AssistantPreview() {
   const avatar = useRef<AvatarHandle>(null);
   return (
     <>
-      <Avatar ref={avatar} state="coding" expression="auto" isDraggable />
+      <Avatar ref={avatar} state="coding" expression="auto" />
       <button onClick={() => avatar.current?.react('success')}>Success</button>
       <button onClick={() => avatar.current?.poke('intro')}>Play entrance</button>
     </>
@@ -147,7 +147,7 @@ export function AssistantPreview() {
 | Animations | `poke()` adds motion. Custom animation definitions can return pitch, yaw, roll, lift, horizontal shift, relative zoom and squash. |
 | Presentation | Play Intro once or select a looping demo or rotation. Exit presentation returns to idle. |
 
-The eight temporary reactions are `success`, `failure`, `celebrate`, `laugh`, `approve`, `reject`, `alert` and `excited`. Legacy `state` recipes retain their own transition rules. The Core motion instance provides `react`, `setDrag` and `cancelPokes`. Passing `isDraggable` enables pointer capture, directional stretch and a spring return. It is opt-in in the library and enabled in the studio.
+The eight temporary reactions are `success`, `failure`, `celebrate`, `laugh`, `approve`, `reject`, `alert` and `excited`. Legacy `state` recipes retain their own transition rules. The Core motion instance provides `react` and `cancelPokes`.
 
 ### InDev
 

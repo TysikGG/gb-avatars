@@ -391,7 +391,6 @@ export function createMotion(options: MotionOptions = {}): MotionInstance {
   let heldExpression: string | null = null;
   let manualFace: string | null = null;
   let reaction: { type: Reaction; elapsed: number } | null = null;
-  let drag: [number, number] | null = null;
   let pendingBlinkAction: (() => void) | null = null;
   let lookTransition: { t: number; fromRot: [number, number, number]; toRot: [number, number, number]; fromPos: [number, number]; toPos: [number, number] } | null = null;
   let stateMachine: AgentStateMachine | null = null;
@@ -552,7 +551,7 @@ export function createMotion(options: MotionOptions = {}): MotionInstance {
         isPaused ||
         (gaze.hold === (gaze.isHeld ? 1 : 0) && (!gaze.isHeld || (gaze.cx === gaze.x && gaze.cy === gaze.y)));
       return (
-        !isPlaying && !reaction && !drag &&
+        !isPlaying && !reaction &&
         activePokes.length === 0 &&
         blendedBodies.length === 0 &&
         lookTransition == null &&
@@ -638,7 +637,6 @@ export function createMotion(options: MotionOptions = {}): MotionInstance {
     // Retained for motion clients from 1.1.0.
     setMorph() {},
 
-    setDrag(delta) { drag = delta; },
     cancelPokes() { activePokes = []; },
 
     react(type) {
@@ -821,8 +819,6 @@ export function createMotion(options: MotionOptions = {}): MotionInstance {
         const p = reaction.elapsed / definition.duration;
         layers.push(definition.pose(p, Math.sin(Math.PI * p)));
       }
-      if (drag) layers.push({ yaw: drag[0] * 24, pitch: drag[1] * 20, roll: -drag[0] * 16,
-        squash: [1 + .16 * Math.abs(drag[0]), 1 + .16 * Math.abs(drag[1])], zoom: .92 });
       for (const layer of layers) {
         targetRot[0] += layer.pitch ?? 0;
         targetRot[1] += layer.yaw ?? 0;
