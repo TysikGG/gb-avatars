@@ -8,10 +8,10 @@
  * - 2D Boolean polygon union & internal edge dissolving for clean SVG rendering
  */
 
-import { CANONICAL_CENTER, type Point2D } from './contours';
-import type { Shape3DModel, EyeSeat, Point3D } from '../mesh/extrusion';
-import { SHAPE_EYE_LAYOUTS } from './shapes-table';
-import { getEngineConfig } from '../config';
+import { CANONICAL_CENTER, type Point2D } from './contours.js';
+import type { Shape3DModel, EyeSeat, Point3D } from '../mesh/extrusion.js';
+import { SHAPE_EYE_LAYOUTS } from './shapes-table.js';
+import { getEngineConfig } from '../config.js';
 
 export interface ProjectedPoint2D {
   x: number;

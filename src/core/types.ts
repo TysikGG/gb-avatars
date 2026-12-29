@@ -1,4 +1,4 @@
-import React from 'react';
+import type { DeepPartial, EngineConfig } from './config.js';
 import type {
   AgentState,
   AgentLifecycleState,
@@ -172,12 +172,21 @@ export interface AvatarHandle {
   setGaze(gaze: [number, number] | null): void;
   resetGaze(): void;
   getMotion(): MotionInstance | null;
+  toSVG(): string;
+  toPNG(options?: { size?: number }): Promise<Blob>;
+  download(filename?: string, options?: { size?: number }): Promise<void>;
 }
 
 export type GbAvatarHandle = AvatarHandle;
 export type GravatarHandle = AvatarHandle;
 
-export interface AvatarProps {
+export type PerformanceMode = 'quality' | 'balanced' | 'eco' | 'auto' | 'static';
+export type AvatarConfig = DeepPartial<EngineConfig>;
+
+export interface AvatarOptions {
+  seed?: string | number;
+  config?: AvatarConfig;
+  idPrefix?: string;
   shape?: BuiltinShape | string;
   svg?: string | SVGElement | null;
   scale?: number;
@@ -188,8 +197,22 @@ export interface AvatarProps {
   size?: number;
   state?: AgentState;
   expression?: Expression | string;
-  isFollowingPointer?: boolean;
   lookAt?: [number, number] | null;
+}
+
+export interface AvatarProps extends AvatarOptions {
+  isFollowingPointer?: boolean;
+  performance?: PerformanceMode;
+  fps?: number;
+  pauseWhenHidden?: boolean;
+  pauseWhenOffscreen?: boolean;
+  reducedMotion?: 'system' | 'always' | 'never';
+  decorative?: boolean;
+  onReady?: (motion: MotionInstance) => void;
+  onBlink?: () => void;
+  onAnimationStart?: (type: string) => void;
+  onAnimationEnd?: (type: string) => void;
+  onSettled?: () => void;
   isStatic?: boolean;
   autoBlink?: boolean;
   interactive?: boolean;
@@ -197,8 +220,8 @@ export interface AvatarProps {
   onPoke?: (type: PokeType | string) => void;
   onStateChange?: (state: AgentState, prevState: AgentState) => void;
   className?: string;
-  style?: React.CSSProperties;
-  onClick?: React.MouseEventHandler<HTMLDivElement>;
+  style?: object;
+  onClick?: (event: any) => void;
 }
 
 export type GbAvatarProps = AvatarProps;

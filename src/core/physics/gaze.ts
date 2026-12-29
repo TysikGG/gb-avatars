@@ -2,8 +2,8 @@
  * Gaze Calculation & Head Orientation Tracking
  */
 
-import { clamp } from '../math/easing';
-import { getEngineConfig } from '../config';
+import { clamp } from '../math/easing.js';
+import { getEngineConfig } from '../config.js';
 
 export interface GazeOrientation {
   rx: number; // Pitch in degrees
@@ -47,9 +47,9 @@ export function computeGaze(
 export function computeGazeOrientation(
   body: string,
   gazeX: number,
-  gazeY: number
+  gazeY: number,
+  cfg = getEngineConfig().gaze
 ): GazeOrientation {
-  const cfg = getEngineConfig()?.gaze;
   const isNonSphere = body !== 'sphere';
   const scale = BODY_GAZE_SCALES[body] ?? 1.0;
 

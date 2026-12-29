@@ -1,0 +1,38 @@
+name: Avatar preview
+
+on:
+  push:
+    branches: [preview/avatar-toolkit]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: avatar-preview
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    environment:
+      name: avatar-preview
+      url: ${{ steps.upload.outputs.artifact-url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run verify:preview
+      - run: npm pack --pack-destination dist
+      - id: upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: avatar-preview
+          path: |
+            dist/index.html
+            dist/*.tgz
+          if-no-files-found: error
+          retention-days: 30

@@ -1,0 +1,113 @@
+import { chromium, expect } from '@playwright/test';
+import { build } from 'vite';
+import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { resolve, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { createElement as h } from 'react';
+import { renderToString } from 'react-dom/server';
+import { Avatar, AvatarProvider } from 'gb-avatars';
+
+const dir = mkdtempSync(join(tmpdir(), 'gb-browser-'));
+const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-precise-memory-info'] });
+try {
+  const page = await browser.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('console', e => { if (e.type() === 'error') errors.push(e.text()); });
+  const html = renderToString(h(AvatarProvider, { config: { motion: { defaultZoom: 0.75 } } },
+    h(Avatar, { state: 'waking', idPrefix: 'test', size: 120, seed: 'alice', color: 'red',
+      autoBlink: false, 'aria-label': 'Test avatar' }), h('output', null, 'waking')));
+  await build({ configFile: false, logLevel: 'error', define: { 'process.env.NODE_ENV': '"production"' },
+    build: { outDir: dir, lib: { entry: resolve('test/browser.tsx'), formats: ['iife'], name: 'fixture', fileName: () => 'test.js' } } });
+  const file = join(dir, 'fixture.html');
+  writeFileSync(file, '<!doctype html><main>' + html + '</main><script src="test.js"></script>');
+  await page.goto(pathToFileURL(file).href);
+  await page.waitForFunction(() => window.firstMotion, undefined, { timeout: 5000 });
+  await page.evaluate(() => window.resize());
+  await expect(page.locator('svg')).toHaveAttribute('width', '150');
+  await expect(page.locator('output')).toHaveText('idle');
+  expect(await page.evaluate(() => window.firstMotion === window.avatar.current.getMotion()
+    && window.firstSVG === document.querySelector('svg') && window.avatar.current.getState() === 'idle')).toBe(true);
+  await page.getByRole('button').press('Enter');
+  await page.waitForFunction(() => window.events.includes('end spin'), undefined, { timeout: 5000 });
+  expect(await page.evaluate(() => window.events)).toEqual(['start spin', 'end spin']);
+  expect(await page.evaluate(() => {
+    const doc = new DOMParser().parseFromString(window.avatar.current.toSVG(), 'image/svg+xml');
+    const svg = document.querySelector('svg');
+    return svg.querySelector('path').getAttribute('d') === doc.querySelector('path').getAttribute('d');
+  })).toBe(true);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.waitForTimeout(120);
+  const paused = await page.evaluate(() => window.firstMotion.time);
+  await page.waitForTimeout(150);
+  expect(await page.evaluate(() => window.firstMotion.time)).toBe(paused);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.evaluate(() => { document.querySelector('main').style.marginTop = '3000px'; });
+  await page.waitForTimeout(200);
+  const outside = await page.evaluate(() => window.firstMotion.time);
+  await page.waitForTimeout(150);
+  expect(await page.evaluate(() => window.firstMotion.time)).toBe(outside);
+  await page.evaluate(() => { document.querySelector('main').style.marginTop = '0'; });
+  await page.waitForFunction(t => window.firstMotion.time !== t, outside, { timeout: 3000 });
+
+  if (process.argv.includes('--bench')) {
+    for (const count of [1, 10, 50, 100]) {
+      await page.evaluate(n => window.setCount(n), count);
+      await expect(page.locator('svg')).toHaveCount(count);
+      await page.waitForTimeout(350);
+      const data = await page.evaluate(async () => {
+        const times = [];
+        let updates = 0;
+        const observer = new MutationObserver(() => updates++);
+        observer.observe(document.querySelector('svg'), { attributes: true, subtree: true });
+        const start = performance.now();
+        let last = start;
+        while (last - start < 2000) {
+          await new Promise(requestAnimationFrame);
+          window.dispatchEvent(new PointerEvent('pointermove', { clientX: 400 + 380 * Math.sin(last / 370), clientY: 200 + 160 * Math.cos(last / 240) }));
+          const now = performance.now();
+          times.push(now - last);
+          last = now;
+        }
+        observer.disconnect();
+        times.sort((a, b) => a - b);
+        return { svgUpdatesPerSec: (updates * 1000 / (last - start)).toFixed(1), fps: (times.length * 1000 / (last - start)).toFixed(1), p95ms: times[Math.floor(times.length * 0.95)].toFixed(1),
+          heapMiB: (performance.memory.usedJSHeapSize / 1048576).toFixed(1) };
+      });
+      console.log(count, data);
+    }
+  }
+
+  await page.goto(pathToFileURL(resolve('dist/index.html')).href);
+  const hero = page.getByRole('button', { name: 'Spin avatar', exact: true });
+  await expect(hero.locator('svg')).toBeVisible();
+  await page.getByLabel('Seed', { exact: true }).fill('alex');
+  await expect(hero.locator('svg use').last()).toHaveAttribute('fill', '#9159FE');
+  await expect(page.locator('pre')).toContainText('alex');
+  await page.getByRole('button', { name: 'Timeline' }).click();
+  await page.getByRole('button', { name: 'Play sequence' }).click();
+  await expect(page.locator('.live-state')).toHaveText('listening');
+  await page.getByRole('button', { name: 'Stop', exact: true }).click();
+  for (const format of ['SVG', 'PNG']) {
+    const download = page.waitForEvent('download', { timeout: 5000 });
+    await page.getByRole('button', { name: 'Save ' + format }).click();
+    const item = await download;
+    expect(await item.failure()).toBeNull();
+    expect(item.suggestedFilename()).toBe('avatar.' + format.toLowerCase());
+  }
+  await page.getByRole('button', { name: 'Share', exact: true }).click();
+  await page.reload();
+  await expect(page.getByLabel('Seed', { exact: true })).toHaveValue('alex');
+  await page.getByRole('button', { name: 'SVG editor' }).click();
+  await expect(hero.locator('svg path').first()).toBeAttached();
+  await page.getByRole('button', { name: 'Builder' }).click();
+  await page.setViewportSize({ width: 375, height: 812 });
+  await expect(hero).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+  expect(errors).toEqual([]);
+  console.log('Hydration, state, keyboard, pause, playground and export checks passed');
+} finally {
+  await browser.close();
+  rmSync(dir, { recursive: true, force: true });
+}

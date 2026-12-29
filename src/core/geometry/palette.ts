@@ -2,7 +2,7 @@
  * Color Appearance & Palette Definitions
  */
 
-import type { Appearance } from '../types';
+import type { Appearance } from '../types.js';
 
 const DEFAULT_CHANNELS: [number, number, number] = [0, 0, 0];
 

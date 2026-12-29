@@ -10,14 +10,40 @@ import { CodeSnippet } from './demo/CodeSnippet';
 import { AvatarHandle, PokeType, Expression, AgentState } from './core/types';
 import { LIFECYCLE_GROUPS } from './core/index';
 
+import { generateAvatar, updateEngineConfig, type PerformanceMode } from './core';
+import { useAgentAvatar, useEngineConfig } from './react';
+import { Timeline } from './demo/Timeline';
+import { readPreset } from './demo/preset';
+
+const initial = readPreset();
+if (initial.config) updateEngineConfig(initial.config);
+
 export function App() {
-  const [shape, setShape] = useState<string>('sparkle');
-  const [color, setColor] = useState<string>('#00C972');
-  const [eyeColor, setEyeColor] = useState<string>('#000000');
-  const [expression, setExpression] = useState<Expression>('neutral');
-  const [agentState, setAgentState] = useState<AgentState>('idle');
+  const [seed, setSeed] = useState(String(initial.seed ?? ''));
+  const [selectedShape, setShape] = useState(initial.shape);
+  const [selectedColor, setColor] = useState(initial.color as string | undefined);
+  const generated = generateAvatar(seed || undefined);
+  const shape = selectedShape ?? generated.shape;
+  const color = selectedColor ?? generated.color;
+  const [expression, setExpression] = useState<Expression>((initial.expression ?? 'neutral') as Expression);
+  const { state: agentState, setState: setAgentState, avatarProps } = useAgentAvatar({ initialState: initial.state });
+  const [mode, setMode] = useState<PerformanceMode>('auto');
+  const [message, setMessage] = useState('');
+  const { diff, updateConfig } = useEngineConfig();
+  const options = { seed: seed || undefined, shape: selectedShape, color: selectedColor, state: agentState,
+    expression, size: 160, config: diff ?? undefined };
+
+  async function share() {
+    const hash = new URLSearchParams({ avatar: JSON.stringify(options) }).toString();
+    location.hash = hash;
+    try {
+      await navigator.clipboard.writeText(location.href);
+      setMessage(location.protocol === 'file:' ? 'Local link copied. Share the fragment after # with another copy of this build.' : 'Preset link copied');
+    } catch { setMessage('Copy the preset link from your address bar.'); }
+  }
+
   const [activeGroupIndex, setActiveGroupIndex] = useState<number>(0);
-  const [activeTab, setActiveTab] = useState<'picker' | 'studio' | 'config'>(() =>
+  const [activeTab, setActiveTab] = useState<'picker' | 'studio' | 'config' | 'timeline'>(() =>
     typeof window !== 'undefined' &&
     (window.location.hash === '#studio' || window.location.search.includes('studio'))
       ? 'studio'
@@ -54,15 +80,10 @@ export function App() {
       {/* Header */}
       <header className="header">
         <h1 className="title">GB Avatars</h1>
-        <div className="tags">
-          <span className="tag">Pure SVG Math</span>
-          <span className="tag">Zero Canvas / WebGL</span>
-          <span className="tag">Dynamic Perspective Eyes</span>
-          <span className="tag">Custom Shape API</span>
-        </div>
+        <p className="subtitle">SVG avatar studio · React &amp; JavaScript</p>
       </header>
 
-      {/* Main Avatar Stage */}
+      <aside className="preview-column">
       <div className="stage-card">
         <div
           ref={heroHostRef}
@@ -71,42 +92,68 @@ export function App() {
         >
           <Avatar
             ref={heroRef}
-            shape={shape}
-            color={color}
-            eyeColor={eyeColor}
-            size={160}
-            state={agentState}
-            expression={expression}
+            {...options}
+            {...avatarProps}
+            performance={mode}
+            aria-label="Spin avatar"
             isFollowingPointer
             interactive
             pokeOnClick="spin"
           />
         </div>
 
-        {/* Tab Switcher: Official Picker vs Custom Studio vs Engine Tuning */}
+        <div className="tool-row">
+          <span className="live-state">{agentState}</span>
+          <select aria-label="Performance" value={mode} onChange={e => setMode(e.target.value as PerformanceMode)}>
+            {['auto', 'quality', 'balanced', 'eco', 'static'].map(value => <option key={value}>{value}</option>)}
+          </select>
+        </div>
+        <div className="tool-row">
+          <input aria-label="Seed" placeholder="Optional seed" value={seed} onChange={e => {
+            setSeed(e.target.value); setShape(undefined); setColor(undefined); setActiveTab('picker');
+          }} />
+          <button className="chip-btn" onClick={() => {
+            setSeed(''); setShape(undefined); setColor(undefined); setActiveTab('picker');
+          }}>Reset look</button>
+        </div>
+        <div className="tool-row">
+          {['SVG', 'PNG'].map(format => <button key={format} className="chip-btn"
+            onClick={() => heroRef.current?.download('avatar.' + format.toLowerCase(), { size: 512 })
+              .catch(() => setMessage('Could not export ' + format))}>Save {format}</button>)}
+          <button className="chip-btn active" onClick={share}>Share</button>
+        </div>
+        {message && <small role="status">{message}</small>}
+      </div>
+      <CodeSnippet options={options} />
+      </aside>
+      <main className="studio-column">
+      <div className="stage-card">
         <div className="tab-buttons">
           <button
             type="button"
             className={`tab-btn ${activeTab === 'picker' ? 'active' : ''}`}
             onClick={() => setActiveTab('picker')}
           >
-            🎨 Shape & Color
+            Builder
           </button>
           <button
             type="button"
             className={`tab-btn ${activeTab === 'studio' ? 'active' : ''}`}
             onClick={() => setActiveTab('studio')}
           >
-            ✨ Custom Studio
+            SVG editor
           </button>
           <button
             type="button"
             className={`tab-btn ${activeTab === 'config' ? 'active' : ''}`}
             onClick={() => setActiveTab('config')}
           >
-            ⚙️ Engine Tuning
+            Engine
           </button>
+          <button className={`tab-btn ${activeTab === 'timeline' ? 'active' : ''}`}
+            onClick={() => setActiveTab('timeline')}>Timeline</button>
         </div>
+        {activeTab === 'timeline' && <Timeline onState={setAgentState} />}
 
         {/* Tab 1: Shape & Color Picker */}
         {activeTab === 'picker' && (
@@ -133,10 +180,20 @@ export function App() {
 
       {/* Expressions & Poke Actions */}
       <div className="controls-card">
+        <div>
+          <div className="section-title">Motion presets</div>
+          <div className="chips-group">
+            {(['Calm', 'Default', 'Lively'] as const).map((label, index) =>
+              <button key={label} className="chip-btn" onClick={() => updateConfig({
+                motion: { blinkDuration: [0.42, 0.26, 0.16][index], morphDuration: [0.48, 0.28, 0.14][index] },
+                gaze: { gazeFactor: [0.26, 0.55, 0.82][index] }
+              })}>{label}</button>)}
+          </div>
+        </div>
         {/* Agent Lifecycle States (53 States in 5 Groups) */}
         <div>
           <div className="section-title" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span>🤖 Agent Lifecycle States (53 States)</span>
+            <span>Agent states</span>
             <span style={{ fontSize: '0.8rem', opacity: 0.7, fontWeight: 400 }}>
               Active: <strong>{agentState}</strong>
             </span>
@@ -166,6 +223,7 @@ export function App() {
             ))}
           </div>
 
+          {activeGroupIndex === 2 && <p className="subtitle">Morph states play their base clips. Shape effects are pending.</p>}
           {/* State chips */}
           <div className="chips-group" style={{ maxHeight: '160px', overflowY: 'auto', padding: '2px' }}>
             {LIFECYCLE_GROUPS[activeGroupIndex]?.states.map((st) => (
@@ -173,12 +231,7 @@ export function App() {
                 key={st}
                 type="button"
                 className={`chip-btn ${agentState === st ? 'active' : ''}`}
-                onClick={() => {
-                  setAgentState(st);
-                  if (heroRef.current) {
-                    heroRef.current.setState(st);
-                  }
-                }}
+                onClick={() => setAgentState(st)}
               >
                 {st}
               </button>
@@ -317,14 +370,7 @@ export function App() {
         expression={expression}
       />
 
-      {/* React Code Snippet */}
-      <CodeSnippet
-        shape={shape}
-        color={color}
-        eyeColor={eyeColor}
-        expression={expression}
-        state={agentState}
-      />
+      </main>
     </div>
   );
 }

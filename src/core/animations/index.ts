@@ -3,9 +3,9 @@ export {
   getAnimation,
   hasAnimation,
   getRegisteredAnimations
-} from './registry';
+} from './registry.js';
 
 export {
   PRESET_ANIMATIONS,
   initPresetAnimations
-} from './presets';
+} from './presets.js';

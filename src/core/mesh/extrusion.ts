@@ -16,10 +16,10 @@ import {
   getAnalyzedShapePath,
   invalidateContourCache,
   type Point2D
-} from '../geometry/contours';
-import { SHAPE_EYE_LAYOUTS } from '../geometry/shapes-table';
-import type { CustomShapeOptions } from '../types';
-import { getEngineConfig, subscribeEngineConfig } from '../config';
+} from '../geometry/contours.js';
+import { SHAPE_EYE_LAYOUTS } from '../geometry/shapes-table.js';
+import type { CustomShapeOptions } from '../types.js';
+import { getEngineConfig, subscribeEngineConfig } from '../config.js';
 
 // Automatically invalidate model caches when engine config is updated
 subscribeEngineConfig(() => {
@@ -1213,4 +1213,12 @@ export function registerCustomShape(name: string, options: Partial<CustomShapeOp
   invalidateModelCache(name);
 
   return name;
+}
+
+export function forgetInlineModel(name: string) {
+  delete SHAPE_CONTOURS[name];
+  delete SHAPE_3D_MODELS[name];
+  delete SHAPE_EYE_LAYOUTS[name];
+  invalidateContourCache(name);
+  invalidateModelCache(name);
 }

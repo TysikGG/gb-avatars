@@ -9,18 +9,20 @@
  * - Multi-body shape transitions with spring-weighted interpolation
  */
 
-import type { MotionInstance, AgentState } from '../types';
+import type { MotionInstance, AgentState } from '../types.js';
 import type { AgentStateMachine } from '../states/types.js';
 import { createAgentStateMachine } from '../states/machine.js';
-import { createSpring, stepSpring, computeBlend } from '../physics/spring';
-import { getPokeDuration, computePokesOffset, type ActivePoke } from '../physics/pokes';
-import { computeGazeOrientation } from '../physics/gaze';
-import { quatFromEuler, DEG2RAD } from '../math/quat';
-import { clamp, easeInOutCubic } from '../math/easing';
-import { RUNTIME_EXPRESSION_EYES, type RuntimeEyeSpec } from '../geometry/expressions';
-import { getEngineConfig } from '../config';
+import { createSpring, stepSpring, computeBlend } from '../physics/spring.js';
+import { getPokeDuration, computePokesOffset, type ActivePoke } from '../physics/pokes.js';
+import { computeGazeOrientation } from '../physics/gaze.js';
+import { quatFromEuler, DEG2RAD } from '../math/quat.js';
+import { clamp, easeInOutCubic } from '../math/easing.js';
+import { RUNTIME_EXPRESSION_EYES, type RuntimeEyeSpec } from '../geometry/expressions.js';
+import { getEngineConfig, type EngineConfig } from '../config.js';
 
 export interface MotionOptions {
+  config?: EngineConfig;
+  onAnimationEnd?: (type: string) => void;
   body?: string;
   isGazeAlways?: boolean;
   zoomMul?: number;
@@ -176,6 +178,7 @@ function applyBlinkDeformation(eye: RuntimeEyeSpec, closeAmount: number): Runtim
  * Expression State Machine Manager
  */
 class ExpressionState {
+  constructor(private config: () => EngineConfig) {}
   currentName: string = 'neutral';
   private inspectWeightVal: number = 0;
   private activeTransition: any = null;
@@ -206,7 +209,7 @@ class ExpressionState {
     }
     const p = (progress - u2) / Math.max(1e-6, 1 - u2);
     let openProgress: number;
-    const bounceFactor = getEngineConfig()?.motion?.blinkBounce ?? BLINK_BOUNCE;
+    const bounceFactor = this.config().motion?.blinkBounce ?? BLINK_BOUNCE;
     if (p < 0.7) {
       const q = p / 0.7;
       openProgress = (1 - (1 - q) * (1 - q)) * bounceFactor;
@@ -272,7 +275,7 @@ class ExpressionState {
       from: this.eyes(),
       to: nextEyes,
       t: 0,
-      dur: getEngineConfig()?.motion?.morphDuration ?? MORPH_DURATION,
+      dur: this.config().motion?.morphDuration ?? MORPH_DURATION,
       isHeld: false
     };
     this.currentName = nextName;
@@ -285,7 +288,7 @@ class ExpressionState {
       from: this.eyes(),
       to: nextEyes,
       t: 0,
-      dur: getEngineConfig()?.motion?.lidMorphDuration ?? LID_MORPH_DURATION,
+      dur: this.config().motion?.lidMorphDuration ?? LID_MORPH_DURATION,
       isHeld: false
     };
     this.currentName = nextName;
@@ -298,7 +301,7 @@ class ExpressionState {
         from: this.currentEyes,
         to: RUNTIME_EXPRESSION_EYES[this.currentName] ?? RUNTIME_EXPRESSION_EYES.neutral,
         t: 0,
-        dur: getEngineConfig()?.motion?.blinkDuration ?? BLINK_DURATION,
+        dur: this.config().motion?.blinkDuration ?? BLINK_DURATION,
         isHeld: false
       };
     }
@@ -353,7 +356,8 @@ class ExpressionState {
  */
 export function createMotion(options: MotionOptions = {}): MotionInstance {
   const zoomMul = Math.min(3, Math.max(0.2, options.zoomMul || 1));
-  const exprState = new ExpressionState();
+  const config = () => options.config ?? getEngineConfig();
+  const exprState = new ExpressionState(config);
   const prng = createPRNG(42);
 
   let currentBody = options.body ?? 'sphere';
@@ -365,7 +369,7 @@ export function createMotion(options: MotionOptions = {}): MotionInstance {
   let rotEuler: [number, number, number] = [0, 0, 0];
   let posOffset: [number, number] = [0, 0];
   let squashScale: [number, number] = [1, 1];
-  let currentZoom = (getEngineConfig()?.motion?.defaultZoom ?? DEFAULT_ZOOM) * zoomMul;
+  let currentZoom = (config().motion?.defaultZoom ?? DEFAULT_ZOOM) * zoomMul;
   let squashAnchor = 0;
 
   let isPlaying = false;
@@ -406,8 +410,8 @@ export function createMotion(options: MotionOptions = {}): MotionInstance {
 
     const zm = sampleTrack(currentClip.zoom, currentTime);
     if (zm) {
-      const minZ = getEngineConfig()?.motion?.minZoom ?? 0.25;
-      const maxZ = getEngineConfig()?.motion?.maxZoom ?? 2.5;
+      const minZ = config().motion?.minZoom ?? 0.25;
+      const maxZ = config().motion?.maxZoom ?? 2.5;
       currentZoom = Math.min(maxZ, Math.max(minZ, zm[0])) * zoomMul;
     }
   };
@@ -454,11 +458,11 @@ export function createMotion(options: MotionOptions = {}): MotionInstance {
 
   const updateGaze = (dt: number) => {
     if (isPaused || (!gaze.isHeld && gaze.hold === 0)) return;
-    const blend = computeBlend(dt);
+    const blend = computeBlend(dt, undefined, config().physics);
 
     const smoothVal = (cur: number, target: number) => {
       const next = cur + (target - cur) * blend;
-      const eps = getEngineConfig()?.motion?.settleEpsilon ?? SETTLE_EPSILON;
+      const eps = config().motion?.settleEpsilon ?? SETTLE_EPSILON;
       return Math.abs(target - next) < eps ? target : next;
     };
 
@@ -472,7 +476,7 @@ export function createMotion(options: MotionOptions = {}): MotionInstance {
     if (isPlaying) return;
 
     syncTracks();
-    const gazeOffset = computeGazeOrientation(currentBody, gaze.cx, gaze.cy);
+    const gazeOffset = computeGazeOrientation(currentBody, gaze.cx, gaze.cy, config().gaze);
     const h = gaze.hold;
 
     rotEuler = [
@@ -499,6 +503,7 @@ export function createMotion(options: MotionOptions = {}): MotionInstance {
           seed: options.seed,
           onStateChange: options.onStateChange
         });
+        if (newState !== 'idle') options.onStateChange?.(newState, 'idle');
       } else {
         stateMachine.setState(newState);
       }
@@ -611,9 +616,7 @@ export function createMotion(options: MotionOptions = {}): MotionInstance {
     holdFace(expr: string | null) {
       if (expr !== heldExpression) {
         heldExpression = expr;
-        if (expr != null) {
-          exprState.morph(expr);
-        }
+        exprState.morph(expr ?? 'neutral');
       }
     },
 
@@ -661,7 +664,7 @@ export function createMotion(options: MotionOptions = {}): MotionInstance {
     setGlow(_glow: any) {},
 
     advance(dt: number) {
-      const maxDt = getEngineConfig()?.motion?.maxStepDt ?? 0.1;
+      const maxDt = config().motion?.maxStepDt ?? 0.1;
       const stepDt = Math.min(dt, maxDt);
       updateGaze(stepDt);
 
@@ -685,7 +688,7 @@ export function createMotion(options: MotionOptions = {}): MotionInstance {
 
       if (lookTransition != null) {
         lookTransition.t += stepDt;
-        const transDur = getEngineConfig()?.motion?.lookTransitionDuration ?? 0.5;
+        const transDur = config().motion?.lookTransitionDuration ?? 0.5;
         const progress = Math.min(lookTransition.t / transDur, 1);
         const factor = solveCubicBezier(progress, 0.42, 0, 0.58, 1);
         rotEuler = [
@@ -707,9 +710,9 @@ export function createMotion(options: MotionOptions = {}): MotionInstance {
       exprState.step(stepDt);
 
       if (blendedBodies.length > 0) {
-        const springDt = getEngineConfig()?.physics?.springSubStepDt ?? SPRING_DT;
-        const blendSpeed = getEngineConfig()?.physics?.bodyBlendSpeed ?? BODY_BLEND_SPEED;
-        const blendDamping = getEngineConfig()?.physics?.bodyBlendDamping ?? 1;
+        const springDt = Math.max(0.0001, config().physics?.springSubStepDt ?? SPRING_DT);
+        const blendSpeed = config().physics?.bodyBlendSpeed ?? BODY_BLEND_SPEED;
+        const blendDamping = config().physics?.bodyBlendDamping ?? 1;
         const subSteps = Math.max(1, Math.ceil(stepDt / springDt));
         const subDt = stepDt / subSteps;
         for (let i = 0; i < subSteps; i++) {
@@ -722,17 +725,23 @@ export function createMotion(options: MotionOptions = {}): MotionInstance {
         }
       }
 
-      activePokes = activePokes
-        .map((p) => ({ ...p, t: p.t + stepDt }))
-        .filter((p) => p.t < getPokeDuration(p.poke));
+      if (activePokes.length) {
+        const previous = activePokes;
+        activePokes = [];
+        for (const poke of previous) {
+          poke.t += stepDt;
+          if (poke.t < getPokeDuration(poke.poke, poke.turns)) activePokes.push(poke);
+          else options.onAnimationEnd?.(poke.poke);
+        }
+      }
     },
 
     frame() {
       const gazeOffset =
         gaze.isAlways && isPlaying && !isPaused
-          ? computeGazeOrientation(currentBody, gaze.cx, gaze.cy)
+          ? computeGazeOrientation(currentBody, gaze.cx, gaze.cy, config().gaze)
           : null;
-      const gazeFactor = getEngineConfig()?.gaze?.gazeFactor ?? GAZE_FACTOR;
+      const gazeFactor = config().gaze?.gazeFactor ?? GAZE_FACTOR;
       const gazeHold = gazeFactor * gaze.hold;
       const pokeOffset = computePokesOffset(activePokes);
 

@@ -10,13 +10,13 @@
  * - Cutout (transparent eye holes) & spot (painted eyes) SVG mask generation
  */
 
-import type { Appearance } from "../types";
-import { canonicalShape, SHAPE_EYE_LAYOUTS } from "../geometry/shapes-table";
-import { createAppearance } from "../geometry/palette";
-import { computeGaze } from "../physics/gaze";
-import { registerCustomShape as registerExtrusionShape } from "../mesh/extrusion";
-import { getPokeDuration, computePokesOffset } from "../physics/pokes";
-import { registerAnimation, getRegisteredAnimations } from "../animations/registry";
+import type { Appearance } from "../types.js";
+import { canonicalShape, SHAPE_EYE_LAYOUTS } from "../geometry/shapes-table.js";
+import { createAppearance } from "../geometry/palette.js";
+import { computeGaze } from "../physics/gaze.js";
+import { registerCustomShape as registerExtrusionShape } from "../mesh/extrusion.js";
+import { getPokeDuration, computePokesOffset } from "../physics/pokes.js";
+import { registerAnimation, getRegisteredAnimations } from "../animations/registry.js";
 var zt = [`blob`, `cloud`, `square`, `sparkle`, `clover`, `heart`, `flower`, `teardrop`, `tablet`, `wedge`, `house`, `star`, `hex`];
 var zn = (e) => ({ x: e, v: 0, t: e });
 var Bn = (e, t, n, r) => {
@@ -498,8 +498,8 @@ var Ja = 10;
 var Ya = 64;
 var Xa = { on: false, oval: false, width: 0, height: 0, tilt: 0, cx: 0, cy: 0 };
 var Za = SHAPE_EYE_LAYOUTS;
-function Qa(e, t) {
-  let n = Za[e], r = n.width / Ba, i = n.height / Va, a = n.gap / Ha;
+function Qa(e, t, layout) {
+  let n = layout ?? Za[e], r = n.width / Ba, i = n.height / Va, a = n.gap / Ha;
   return t.every((e2) => ho(e2) && !(e2.fillRing != null && e2.fillRing.length > 0)) ? eo(no(t[0]), no(t[1]), n, r, i, a) : { loops: ro(t, r, a, i, 0, n.shiftY), shiftY: 0 };
 }
 function $a(e) {
@@ -2550,7 +2550,7 @@ var gf = /* @__PURE__ */ new Map();
 var _f = 0;
 var vf = /* @__PURE__ */ new Map();
 function yf(e, t, n, r = {}) {
-  let i = Math.max(8, Math.round(n * e.zoom / uf)), a = Math.max(i, lf), o = Cf(e, n), { body: s2, eyes: c, stem: l } = Df(e.body, o, a, e.eyes), [u, d, f2, p] = Mf(e, n, i, a), m = `matrix(${If(u)} 0 0 ${If(d)} ${If(f2)} ${If(p)})`, h = r.isProof === true && e.body !== `pumpkin` ? cu(e.body, o, a, t.ink) : null;
+  let i = Math.max(8, Math.round(n * e.zoom / uf)), a = Math.max(i, lf), o = Cf(e, n), { body: s2, eyes: c, stem: l } = Df(e.body, o, a, e.eyes, e.eyeLayout), [u, d, f2, p] = Mf(e, n, i, a), m = `matrix(${If(u)} 0 0 ${If(d)} ${If(f2)} ${If(p)})`, h = r.isProof === true && e.body !== `pumpkin` ? cu(e.body, o, a, t.ink) : null;
   if (e.glow != null) {
     let t2 = Pf(e.glow, a);
     return { size: n, sprite: a, transform: m, body: [...s2, ...l.map((e2) => e2.d)], bodyFill: t2, eyes: [], eyeFill: null, proof: h, stem: [] };
@@ -2595,17 +2595,17 @@ function Ef(e) {
   let t = (e % 180 + 180) % 180;
   return Math.abs(t - 90) >= 0.5 ? e : e + (t <= 90 ? 89.5 - t : 90.5 - t);
 }
-function Df(e, t, n, r) {
+function Df(e, t, n, r, layout) {
   if (e === `pumpkin`) {
     let e2 = Pd(t, n), i = r == null ? [] : Fd(e2, t, n, $a(r));
     return { body: [Tl([e2.body])], eyes: i.map((e3) => Tl([e3])), stem: Id(e2.stem).map(({ fill: e3, polygons: t2 }) => ({ d: Tl(t2), fill: e3 })) };
   }
-  return { body: kf(e, t, n), eyes: r == null ? [] : Of(e, t, n, r), stem: [] };
+  return { body: kf(e, t, n), eyes: r == null ? [] : Of(e, t, n, r, layout), stem: [] };
 }
-function Of(e, t, n, r) {
-  let i = `${e} ${n} ${t.yaw} ${t.pitch} ${t.roll} ${JSON.stringify(r)}`, a = vf.get(i);
+function Of(e, t, n, r, layout) {
+  let i = `${e} ${n} ${t.yaw} ${t.pitch} ${t.roll} ${JSON.stringify(r)} ${layout ? JSON.stringify(layout) : ""}`, a = vf.get(i);
   if (a != null) return vf.delete(i), vf.set(i, a), a;
-  let o = wc(Ps(e), t, n, Qa(e, r)).map((e2) => Tl([e2]));
+  let o = wc(Ps(e), t, n, Qa(e, r, layout)).map((e2) => Tl([e2]));
   if (vf.set(i, o), vf.size > mf) for (let e2 of vf.keys()) {
     vf.delete(e2);
     break;
@@ -3511,7 +3511,7 @@ function registerCustomShape(name, options = {}) {
 export { canonicalShape };
 export { computeGaze };
 export { createAppearance };
-import { createMotion } from "../motion/motion";
+import { createMotion } from "../motion/motion.js";
 export const officialShapes: string[] = zt;
 export { createMotion };
 
@@ -3523,3 +3523,23 @@ export const renderSvgString: (
   options?: any
 ) => string = Bh;
 export { registerCustomShape };
+
+import { forgetInlineModel } from '../mesh/extrusion.js';
+export function forgetInlineShape(name: string): void {
+  forgetInlineModel(name);
+  delete ds[name];
+  delete js[name];
+  delete Bc[name];
+  fs.delete(name);
+  Ms.delete(name);
+  el.delete(name);
+}
+
+export interface SvgNode {
+  tag: string;
+  attrs: Record<string, string | number>;
+  children: SvgNode[];
+}
+
+// Both the DOM and string renderers consume the same SVG tree.
+export const renderSvgTree: (frame: any, appearance: Appearance, size: number, id: string) => SvgNode = Vh;

@@ -1,5 +1,5 @@
 import { canonicalShape as engineCanonicalShape } from './geometry/shapes-table.js';
-import { registerCustomShape as engineRegisterCustomShape } from './engine';
+import { registerCustomShape as engineRegisterCustomShape } from './engine.js';
 import { normalizeSvgPathToMotionLab, extractPathFromSvg } from './svg-normalizer.js';
 import type { OfficialShape, ExtendedShape, BuiltinShape, CustomShapeOptions } from './types.js';
 

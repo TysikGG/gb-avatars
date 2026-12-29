@@ -5,7 +5,7 @@
  * Allows users to register arbitrary procedural 3D animations at runtime.
  */
 
-import type { AnimationDefinition } from '../types';
+import type { AnimationDefinition } from '../types.js';
 
 const animationsRegistry = new Map<string, AnimationDefinition>();
 

@@ -5,8 +5,8 @@
  * All built-in and user-registered animations are evaluated dynamically.
  */
 
-import { getAnimation } from '../animations/registry';
-import '../animations/presets'; // Ensure default presets are registered
+import { getAnimation } from '../animations/registry.js';
+import '../animations/presets.js'; // Ensure default presets are registered
 
 export interface PokeState {
   poke: string;

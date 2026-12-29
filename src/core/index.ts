@@ -8,7 +8,7 @@ export {
 
 export {
   renderSvgString
-} from './engine';
+} from './engine.js';
 
 export { createMotion } from './motion/motion.js';
 export { OFFICIAL_SHAPES as officialShapes } from './shapes.js';
@@ -102,8 +102,11 @@ export type {
   MotionInstance,
   AvatarHandle,
   AvatarProps,
+  AvatarOptions, AvatarConfig, PerformanceMode,
   GbAvatarHandle,
   GbAvatarProps,
   GravatarHandle,
   GravatarProps
 } from './types.js';
+
+export { generateAvatar, generateSVG, type GeneratedAvatar } from './avatar.js';

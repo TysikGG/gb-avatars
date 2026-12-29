@@ -1,6 +1,6 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
-import { resolve } from 'path';
+import { resolve } from 'node:path';
 
 export default defineConfig({
   plugins: [react()],
@@ -8,18 +8,19 @@ export default defineConfig({
     outDir: 'lib',
     emptyOutDir: false,
     lib: {
-      entry: resolve(__dirname, 'src/index.ts'),
-      name: 'GbAvatars',
+      entry: {
+        index: resolve('src/index.ts'),
+        'react/index': resolve('src/react/index.ts'),
+        'core/index': resolve('src/core/index.ts'),
+        static: resolve('src/static.tsx')
+      },
       formats: ['es', 'cjs'],
-      fileName: (format) => (format === 'es' ? 'index.js' : 'index.cjs')
+      fileName: (format, name) => name + (format === 'es' ? '.js' : '.cjs')
     },
     rollupOptions: {
       external: ['react', 'react-dom', 'react/jsx-runtime'],
       output: {
-        globals: {
-          react: 'React',
-          'react-dom': 'ReactDOM'
-        }
+        banner: chunk => ['index', 'react/index'].includes(chunk.name) ? '"use client";' : ''
       }
     }
   }

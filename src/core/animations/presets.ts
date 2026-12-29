@@ -4,9 +4,9 @@
  * Implements mathematical trajectories for the 13 default interactive avatar actions.
  */
 
-import { registerAnimation } from './registry';
-import { clamp } from '../math/easing';
-import type { AnimationDefinition } from '../types';
+import { registerAnimation } from './registry.js';
+import { clamp } from '../math/easing.js';
+import type { AnimationDefinition } from '../types.js';
 
 function bellCurve(t: number, start: number, end: number): number {
   if (t <= start || t >= end) return 0;

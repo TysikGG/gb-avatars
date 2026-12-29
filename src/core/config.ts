@@ -291,3 +291,18 @@ export function getConfigDiff(config: EngineConfig = getEngineConfig()): DeepPar
 
   return hasDiff ? diff : null;
 }
+
+/** Merge overrides without mutating the provider, global defaults or other avatars. */
+export function mergeConfig(base: EngineConfig, patch?: DeepPartial<EngineConfig>): EngineConfig {
+  if (!patch) return base;
+  const result = cloneConfig(base);
+  for (const section of Object.keys(result) as (keyof EngineConfig)[]) {
+    const target = result[section] as unknown as Record<string, number>;
+    for (const [key, value] of Object.entries(patch[section] ?? {})) {
+      if (Object.hasOwnProperty.call(target, key) && typeof value === 'number' && Number.isFinite(value)) {
+        target[key] = value;
+      }
+    }
+  }
+  return result;
+}

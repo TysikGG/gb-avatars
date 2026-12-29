@@ -36,99 +36,66 @@ export function extractPathFromSvg(svgString: string): string {
     return isNone || isBoxD;
   }
 
-  // If in browser DOM environment
-  if (typeof window !== 'undefined' && typeof DOMParser !== 'undefined') {
-    try {
-      const parser = new DOMParser();
-      const doc = parser.parseFromString(trimmed, 'image/svg+xml');
-      const parserError = doc.querySelector('parsererror');
+  // Extract the same supported primitive attributes in Node and the browser.
+  const pathSegments: string[] = [];
+  for (const match of trimmed.replace(/<!--[\s\S]*?-->/g, '').matchAll(/<(path|polygon|polyline|circle|ellipse|rect)\b([^>]*)>/gi)) {
+    const attrs = new Map<string, string>();
+    for (const attr of match[2].matchAll(/([\w:-]+)\s*=\s*(["'])(.*?)\2/gs)) {
+      attrs.set(attr[1].toLowerCase(), attr[3]);
+    }
+    const attribute = (name: string) => attrs.get(name) ?? null;
+    const tag = match[1].toLowerCase();
+    const fill = (attribute('fill') || '').trim().toLowerCase();
+    const stroke = (attribute('stroke') || '').trim().toLowerCase();
 
-      if (!parserError) {
-        const elements = doc.querySelectorAll('path, polygon, polyline, circle, rect, ellipse');
-        const pathSegments: string[] = [];
-
-        for (const el of elements) {
-          const tag = el.tagName.toLowerCase();
-          const fill = (el.getAttribute('fill') || '').trim().toLowerCase();
-          const stroke = (el.getAttribute('stroke') || '').trim().toLowerCase();
-
-          if (tag === 'path') {
-            const d = el.getAttribute('d');
-            if (d && !isTransparentBox(fill, stroke, d)) {
-              pathSegments.push(d);
-            }
-          } else if (tag === 'polygon' || tag === 'polyline') {
-            const pointsStr = el.getAttribute('points') || '';
-            const pts = pointsStr.trim().split(/[\s,]+/);
-            if (pts.length >= 4) {
-              const segs = [`M ${pts[0]} ${pts[1]}`];
-              for (let i = 2; i < pts.length; i += 2) {
-                if (pts[i] && pts[i + 1]) {
-                  segs.push(`L ${pts[i]} ${pts[i + 1]}`);
-                }
-              }
-              if (tag === 'polygon') segs.push('Z');
-              pathSegments.push(segs.join(' '));
-            }
-          } else if (tag === 'circle') {
-            const cx = parseFloat(el.getAttribute('cx') || '0');
-            const cy = parseFloat(el.getAttribute('cy') || '0');
-            const r = parseFloat(el.getAttribute('r') || '0');
-            if (r > 0 && fill !== 'none') {
-              pathSegments.push(
-                `M ${cx - r} ${cy} A ${r} ${r} 0 1 0 ${cx + r} ${cy} A ${r} ${r} 0 1 0 ${cx - r} ${cy} Z`
-              );
-            }
-          } else if (tag === 'rect') {
-            const x = parseFloat(el.getAttribute('x') || '0');
-            const y = parseFloat(el.getAttribute('y') || '0');
-            const w = parseFloat(el.getAttribute('width') || '0');
-            const h = parseFloat(el.getAttribute('height') || '0');
-            const rx = parseFloat(el.getAttribute('rx') || '0');
-            if (w > 0 && h > 0 && fill !== 'none') {
-              if (rx > 0) {
-                pathSegments.push(
-                  `M ${x + rx} ${y} L ${x + w - rx} ${y} Q ${x + w} ${y} ${x + w} ${y + rx} L ${x + w} ${y + h - rx} Q ${x + w} ${y + h} ${x + w - rx} ${y + h} L ${x + rx} ${y + h} Q ${x} ${y + h} ${x} ${y + h - rx} L ${x} ${y + rx} Q ${x} ${y} ${x + rx} ${y} Z`
-                );
-              } else {
-                pathSegments.push(`M ${x} ${y} L ${x + w} ${y} L ${x + w} ${y + h} L ${x} ${y + h} Z`);
-              }
-            }
+    if (tag === 'path') {
+      const d = attribute('d');
+      if (d && !isTransparentBox(fill, stroke, d)) {
+        pathSegments.push(d);
+      }
+    } else if (tag === 'polygon' || tag === 'polyline') {
+      const pointsStr = attribute('points') || '';
+      const pts = pointsStr.trim().split(/[\s,]+/);
+      if (pts.length >= 4) {
+        const segs = [`M ${pts[0]} ${pts[1]}`];
+        for (let i = 2; i < pts.length; i += 2) {
+          if (pts[i] && pts[i + 1]) {
+            segs.push(`L ${pts[i]} ${pts[i + 1]}`);
           }
         }
-
-        if (pathSegments.length > 0) {
-          return ensurePathClosed(pathSegments.join(' '));
+        if (tag === 'polygon') segs.push('Z');
+        pathSegments.push(segs.join(' '));
+      }
+    } else if (tag === 'circle' || tag === 'ellipse') {
+      const cx = parseFloat(attribute('cx') || '0');
+      const cy = parseFloat(attribute('cy') || '0');
+      const rx = parseFloat(attribute('rx') || attribute('r') || '0');
+      const ry = parseFloat(attribute('ry') || attribute('r') || '0');
+      if (rx > 0 && ry > 0 && fill !== 'none') {
+        const points = Array.from({ length: 96 }, (_, i) => {
+          const angle = 2 * Math.PI * i / 96;
+          return (i ? 'L' : 'M') + (cx + rx * Math.cos(angle)) + ' ' + (cy + ry * Math.sin(angle));
+        });
+        pathSegments.push(points.join(' ') + ' Z');
+      }
+    } else if (tag === 'rect') {
+      const x = parseFloat(attribute('x') || '0');
+      const y = parseFloat(attribute('y') || '0');
+      const w = parseFloat(attribute('width') || '0');
+      const h = parseFloat(attribute('height') || '0');
+      const rx = parseFloat(attribute('rx') || '0');
+      if (w > 0 && h > 0 && fill !== 'none') {
+        if (rx > 0) {
+          pathSegments.push(
+            `M ${x + rx} ${y} L ${x + w - rx} ${y} Q ${x + w} ${y} ${x + w} ${y + rx} L ${x + w} ${y + h - rx} Q ${x + w} ${y + h} ${x + w - rx} ${y + h} L ${x + rx} ${y + h} Q ${x} ${y + h} ${x} ${y + h - rx} L ${x} ${y + rx} Q ${x} ${y} ${x + rx} ${y} Z`
+          );
+        } else {
+          pathSegments.push(`M ${x} ${y} L ${x + w} ${y} L ${x + w} ${y + h} L ${x} ${y + h} Z`);
         }
       }
-    } catch {
-      // Fallback to regex
     }
   }
-
-  // Regex fallback: extract d="..." from path tags, ignoring transparent bounding boxes
-  const pathTags = [...trimmed.matchAll(/<path\b([^>]*)\/?>/gi)];
-  const validD: string[] = [];
-
-  for (const match of pathTags) {
-    const attrs = match[1];
-    const fillM = attrs.match(/\bfill\s*=\s*["']([^"']+)["']/i);
-    const strokeM = attrs.match(/\bstroke\s*=\s*["']([^"']+)["']/i);
-    const dM = attrs.match(/\bd\s*=\s*["']([^"']+)["']/i);
-    if (!dM) continue;
-
-    const fill = fillM ? fillM[1].toLowerCase().trim() : '';
-    const stroke = strokeM ? strokeM[1].toLowerCase().trim() : '';
-    const d = dM[1];
-
-    if (!isTransparentBox(fill, stroke, d)) {
-      validD.push(d);
-    }
-  }
-
-  if (validD.length > 0) {
-    return ensurePathClosed(validD.join(' '));
-  }
+  if (pathSegments.length) return ensurePathClosed(pathSegments.join(' '));
 
   // If all were filtered, take any d attribute
   const anyD = trimmed.match(/\bd\s*=\s*["']([^"']+)["']/i);
@@ -169,19 +136,8 @@ export function normalizeSvgPathToMotionLab(rawPathOrSvg: string, options: Norma
     document.createElementNS
   ) {
     try {
-      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-      svg.setAttribute('viewBox', '0 0 1000 1000');
-      svg.style.position = 'absolute';
-      svg.style.left = '-9999px';
-      svg.style.top = '-9999px';
-      svg.style.width = '0px';
-      svg.style.height = '0px';
-      svg.style.visibility = 'hidden';
-
       const pathEl = document.createElementNS('http://www.w3.org/2000/svg', 'path');
       pathEl.setAttribute('d', pathD);
-      svg.appendChild(pathEl);
-      document.body.appendChild(svg);
 
       const totalLen = pathEl.getTotalLength();
 
@@ -204,8 +160,6 @@ export function normalizeSvgPathToMotionLab(rawPathOrSvg: string, options: Norma
           }
         }
 
-        document.body.removeChild(svg);
-
         if (rawPts.length >= 6 && isFinite(minX) && isFinite(maxX)) {
           const w = maxX - minX || 1;
           const h = maxY - minY || 1;
@@ -221,8 +175,6 @@ export function normalizeSvgPathToMotionLab(rawPathOrSvg: string, options: Norma
           commands.push('Z');
           return commands.join(' ');
         }
-      } else {
-        document.body.removeChild(svg);
       }
     } catch {
       // Fall through to fallback
@@ -280,16 +232,26 @@ function normalizePathFallback(dStr: string, targetSize: number, targetCx: numbe
     } else if (cmd === 'v') {
       currY += Number(tokens[i++]);
       if (isFinite(currY)) points.push([currX, currY]);
-    } else if (cmd === 'C') {
-      i += 4;
-      currX = Number(tokens[i++]);
-      currY = Number(tokens[i++]);
-      if (isFinite(currX) && isFinite(currY)) points.push([currX, currY]);
-    } else if (cmd === 'c') {
-      i += 4;
-      currX += Number(tokens[i++]);
-      currY += Number(tokens[i++]);
-      if (isFinite(currX) && isFinite(currY)) points.push([currX, currY]);
+    } else if (/^[CcQq]$/.test(cmd)) {
+      const relative = cmd === cmd.toLowerCase();
+      const cubic = cmd.toUpperCase() === 'C';
+      const next = (): [number, number] => [
+        Number(tokens[i++]) + (relative ? currX : 0),
+        Number(tokens[i++]) + (relative ? currY : 0)
+      ];
+      const first = next();
+      const second = cubic ? next() : first;
+      const end = next();
+      for (let j = 1; j <= 16; j++) {
+        const t = j / 16;
+        const u = 1 - t;
+        const sample = (start: number, k: number) => cubic
+          ? u ** 3 * start + 3 * u * u * t * first[k] + 3 * u * t * t * second[k] + t ** 3 * end[k]
+          : u * u * start + 2 * u * t * first[k] + t * t * end[k];
+        const point: [number, number] = [sample(currX, 0), sample(currY, 1)];
+        if (point.every(Number.isFinite)) points.push(point);
+      }
+      [currX, currY] = end;
     } else if (cmd === 'A') {
       i += 5;
       currX = Number(tokens[i++]);
