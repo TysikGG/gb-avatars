@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react';
 import { resolve } from 'node:path';
 
 export default defineConfig({
+  publicDir: false,
   plugins: [react(), {
     name: 'compact-es-modules',
     enforce: 'post',

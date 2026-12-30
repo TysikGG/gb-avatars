@@ -5,6 +5,14 @@ import type { OfficialShape, ExtendedShape, BuiltinShape, ContourShape, CustomSh
 
 export { normalizeSvgPathToMotionLab, extractPathFromSvg };
 
+/** Use the same sampler in SSR and hydration for commands handled by the JS parser.
+ * Preserve browser-native sampling for arcs, shorthand curves and compound paths. */
+export function normalizeAvatarContour(source: string): string {
+  const d = extractPathFromSvg(source);
+  const supported = !/[ast]/i.test(d) && (d.match(/m/gi)?.length ?? 0) === 1;
+  return normalizeSvgPathToMotionLab(d, { deterministic: supported });
+}
+
 /**
  * 13 Official primary UI shapes
  */
@@ -81,7 +89,7 @@ export function registerCustomShape(name: string, options: CustomShapeOptions): 
   const rawPath = options.path;
   const normalizedPath =
     typeof rawPath === 'string'
-      ? normalizeSvgPathToMotionLab(rawPath, { deterministic: options.isInternal })
+      ? normalizeAvatarContour(rawPath)
       : rawPath;
 
   const shapeOptions: CustomShapeOptions = {

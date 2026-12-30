@@ -2,13 +2,13 @@
 
 Create expressive, animated SVG avatars in React or generate an SVG string in JavaScript. The renderer projects 3D geometry on the CPU. Only PNG export needs a browser canvas.
 
-This README describes the **2.0 preview branch**. The npm release may have a different API. To try this exact build, download the avatar-preview artifact from [GitHub Actions](https://github.com/TysikGG/gb-avatars/actions/workflows/preview.yml), extract it, open `index.html` or install the included archive.
+## Install
 
 ```sh
-npm install ./gb-avatars-*.tgz
+npm install gb-avatars@^2
 ```
 
-For the published version use `npm install gb-avatars`. React components require React and React DOM 18 or 19. The core and motion catalog work independently of React. All entry points provide ESM, CommonJS and TypeScript declarations.
+React components require React and React DOM 18 or 19. The core and motion catalog work independently of React. All entry points provide ESM, CommonJS and TypeScript declarations.
 
 | Import | Use |
 | --- | --- |
@@ -212,7 +212,7 @@ export const kite = generateSVG({ shape: 'kite' })
 export const inline = generateSVG({ svg: path, eyeGap: 0.45 })
 ```
 
-Use one closed silhouette. Simplify compound paths, transforms and arcs before export. Built-in shapes have deterministic sampling across Node and browsers. Custom artwork may use native browser sampling. For reproducible custom contours, normalize once with `normalizeSvgPathToMotionLab(path, { deterministic: true })` and supply the resulting engine coordinates via a registered path function on both sides.
+Use one closed silhouette. Simplify compound paths, transforms and arcs before export. Built-in shapes have deterministic sampling across Node and browsers. Single custom contours using M, L, H, V, C, Q and Z also share a sampler. Arcs, shorthand curves and compound paths may use native browser sampling. For reproducible custom contours, normalize once with `normalizeSvgPathToMotionLab(path, { deterministic: true })` and supply the resulting engine coordinates via a registered path function on both sides.
 
 ## Studio
 
@@ -229,7 +229,7 @@ Save JSON exports the editor project. Import JSON accepts this format with a nam
 
 ## Upgrading from 1.1
 
-Existing imports of Avatar, GbAvatar and Gravatar remain available, including their prop and handle aliases. Keep using named pokes and registered shapes. To adopt the preview incrementally, try a static SVG first, then add activity, face or custom movement as needed. Legacy state identifiers remain available for compatibility. The studio offers a smaller set of distinct actions.
+Existing imports of Avatar, GbAvatar and Gravatar from gb-avatars or gb-avatars/react remain available, including their prop and handle aliases. If a JavaScript project relied on React exports from gb-avatars/core in 1.1, move those imports to gb-avatars/react. The core entry now loads without React. Use the same module format for registration and playback because ESM and CommonJS have separate registries. Keep using named pokes and registered shapes. To upgrade to 2.0 incrementally, try a static SVG first, then add activity, face or custom movement as needed. Legacy state identifiers remain available for compatibility. The studio offers a smaller set of distinct actions.
 
 The auto mode caps active playback at 60 FPS and checks settled motion at up to 12 FPS. Quality uses the display cadence. Balanced and eco cap at 30 and 15 FPS. Static disables animation. For long lists, prefer StaticAvatar or pause offscreen items.
 
@@ -240,12 +240,13 @@ npm ci
 npm run dev
 npm test
 npm run verify:preview
+npm run size
 npx playwright install chromium firefox webkit
 npm run test:matrix
 npm run bench
 ```
 
-Verification builds the package and standalone studio, checks package exports, runs the README examples through TypeScript and exercises the UI in Chrome. The matrix compares all built-in SVGs to Node and tests React hydration. Run benchmarks on an idle machine after building. See [rendering and engine settings](docs/architecture.md) for units, defaults and measurement details.
+Verification builds the package and standalone studio, checks package exports, runs the README examples through TypeScript and exercises the UI in Chrome. The matrix compares built-in shapes, a custom contour and fallback shapes to Node and tests React hydration. Run `npm run size` after building the library to measure the npm archive and minified browser imports with React excluded. Run benchmarks on an idle machine after building. See [rendering and engine settings](docs/architecture.md) for units, defaults and measurement details.
 
 ## Attribution and license
 

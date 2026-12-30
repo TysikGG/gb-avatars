@@ -7,12 +7,13 @@ import { build } from 'vite';
 import { chromium, firefox, webkit } from '@playwright/test';
 import { createElement, version } from 'react';
 import { renderToString } from 'react-dom/server';
-import { Avatar, ALL_BUILTIN_SHAPES, generateSVG } from 'gb-avatars';
+import { Avatar, generateSVG } from 'gb-avatars';
+import { cases } from './matrix-cases.mjs';
 
 const dir = mkdtempSync(join(tmpdir(), 'gb-hydrate-'));
 try {
-  const html = renderToString(ALL_BUILTIN_SHAPES.map(shape =>
-    createElement(Avatar, { key: shape, shape, isStatic: true, idPrefix: shape })));
+  const html = renderToString(cases.map(props =>
+    createElement(Avatar, { key: props.idPrefix, isStatic: true, ...props })));
   await build({ configFile: false, logLevel: 'error', define: { 'process.env.NODE_ENV': '"development"' },
     build: { outDir: dir, lib: { entry: resolve('test/matrix.jsx'), name: 'fixture', formats: ['iife'], fileName: () => 'client.js' } } });
   const file = join(dir, 'index.html');
@@ -28,14 +29,14 @@ try {
       await page.goto(pathToFileURL(file).href);
       await page.waitForFunction(() => window.hydrated);
       const results = await page.evaluate(() => window.results);
-      const mismatch = ALL_BUILTIN_SHAPES.filter(shape => generateSVG({ shape, idPrefix: shape }) !== results[shape]);
+      const mismatch = cases.filter(props => generateSVG(props) !== results[props.idPrefix]).map(props => props.idPrefix);
       assert.deepEqual(mismatch, [], engine.name() + ' SSR differences in ' + mismatch.join(', '));
       for (const state of ['sleeping', 'coding', undefined]) {
         await page.evaluate(value => window.renderAvatar(value), state);
         await page.waitForFunction(value => window.avatarState() === value, state ?? 'idle', { timeout: 3000 });
       }
       assert.deepEqual(errors, []);
-      console.log('React', version, engine.name(), browser.version(), ALL_BUILTIN_SHAPES.length, 'shapes match Node and hydrate');
+      console.log('React', version, engine.name(), browser.version(), cases.length, 'cases match Node and hydrate');
     } finally { await browser.close(); }
   }
 } finally { rmSync(dir, { recursive: true, force: true }); }

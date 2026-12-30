@@ -1,11 +1,12 @@
 import React from 'react';
 import { createRoot, hydrateRoot } from 'react-dom/client';
-import { Avatar, generateSVG, ALL_BUILTIN_SHAPES } from 'gb-avatars';
+import { Avatar, generateSVG } from 'gb-avatars';
+import { cases } from './matrix-cases.mjs';
 
-window.results = Object.fromEntries(ALL_BUILTIN_SHAPES.map(shape => [shape, generateSVG({ shape, idPrefix: shape })]));
+window.results = Object.fromEntries(cases.map(props => [props.idPrefix, generateSVG(props)]));
 function Shapes() {
   React.useEffect(() => { window.hydrated = true; }, []);
-  return ALL_BUILTIN_SHAPES.map(shape => <Avatar key={shape} isStatic idPrefix={shape} shape={shape} />);
+  return cases.map(props => <Avatar key={props.idPrefix} isStatic {...props} />);
 }
 hydrateRoot(document.querySelector('main'), <Shapes />, { onRecoverableError: error => console.error(error) });
 

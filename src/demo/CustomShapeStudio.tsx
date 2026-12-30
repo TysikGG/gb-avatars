@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { normalizeSvgPathToMotionLab } from '../core/shapes';
+import { normalizeAvatarContour } from '../core/shapes';
 import { useEngineConfig } from '../react/useEngineConfig';
 
 export interface SvgOptions {
@@ -98,8 +98,11 @@ export function CustomShapeStudio({ initialSvg = '', onSvgChange }: CustomShapeS
         return;
       }
 
-      // Test SVG normalizer
-      normalizeSvgPathToMotionLab(inputStr);
+      // Keep the last complete contour while the next path is being typed.
+      const contour = normalizeAvatarContour(inputStr);
+      if (!/^M\s*[\d.+-]/i.test(contour) || (contour.match(/[-+]?(?:\d*\.)?\d+(?:e[-+]?\d+)?/gi)?.length ?? 0) < 6) {
+        throw new Error('Enter a complete SVG contour.');
+      }
 
       setStatus('✓ SVG parsed successfully and applied to avatar');
       setIsError(false);

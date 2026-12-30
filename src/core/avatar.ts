@@ -2,9 +2,9 @@ import { getEngineConfig, mergeConfig } from './config.js';
 import { getAvatarAppearance } from './colors.js';
 import { normalizeExpression } from './expressions.js';
 import { createMotion, type MotionOptions } from './motion/motion.js';
-import { resolveShape, normalizeSvgPathToMotionLab } from './shapes.js';
+import { resolveShape, normalizeAvatarContour } from './shapes.js';
 import { registerCustomShape, forgetInlineShape, renderSvgString } from './rasterizer/svg-renderer.js';
-import { configuredEyeLayout } from './geometry/shapes-table.js';
+import { configuredEyeLayout, SHAPE_EYE_LAYOUTS } from './geometry/shapes-table.js';
 import type { AvatarOptions, BuiltinShape } from './types.js';
 
 // Keep the v1 lookup order independent of additions to the public palettes.
@@ -42,7 +42,12 @@ const inline = new Map<string, string>();
 function resolveBody(options: AvatarOptions, shape: string, cfg: ReturnType<typeof getEngineConfig>) {
   const svg = typeof options.svg === 'string' ? options.svg : options.svg?.outerHTML;
   const source = svg || (/^\s*(<|[Mm]\s*[\d.-])/.test(shape) ? shape : '');
-  if (!source) return { body: resolveShape(shape), ensure: () => {} };
+  if (!source) {
+    const body = resolveShape(shape);
+    // A name can be empty or arrive before a custom contour has been registered.
+    return { body: Object.prototype.hasOwnProperty.call(SHAPE_EYE_LAYOUTS, body)
+      ? body : resolveShape(generateAvatar(options.seed).shape), ensure: () => {} };
+  }
 
   const scale = options.scale ?? cfg.mesh.defaultScale;
   const eyeLayout = {
@@ -54,7 +59,7 @@ function resolveBody(options: AvatarOptions, shape: string, cfg: ReturnType<type
   // A mounted avatar can outlive a cache entry. Rebuild it on demand after eviction.
   function ensure() {
     if (inline.get(body) !== key) {
-      const path = normalizeSvgPathToMotionLab(source);
+      const path = normalizeAvatarContour(source);
       if (!/^M/i.test(path)) throw new Error('Invalid SVG contour');
       registerCustomShape(body, { path, scale, eyeLayout });
     }

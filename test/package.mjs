@@ -16,6 +16,10 @@ for (const component of [Avatar, StaticAvatar]) {
   assert.ok(html.includes(core.generateSVG({ seed: 'alex', idPrefix: 'demo' })));
 }
 assert.equal(core.generateSVG(), core.generateSVG({ shape: 'sparkle', color: '#00C972', eyeColor: '#000000' }));
+for (const shape of ['', ' ', 'missing-shape']) {
+  assert.equal(core.generateSVG({ shape }), core.generateSVG());
+  assert.equal(core.generateSVG({ shape, seed: 0 }), core.generateSVG({ seed: 0 }));
+}
 assert.deepEqual(core.generateAvatar('alex'), { seed: 'alex', shape: 'egg', color: '#9159FE', eyeColor: '#092223' });
 assert.notDeepEqual(core.generateAvatar(0), core.generateAvatar());
 assert.match(core.generateSVG({ seed: 'alex', color: '#111111' }), /fill="#111111"/);

@@ -12,6 +12,7 @@ concurrency:
 
 jobs:
   publish:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -35,18 +36,15 @@ jobs:
       - name: Build library (ESM, CJS, Types)
         run: npm run build:lib
 
-      - name: Publish to npm if version bumped
-        run: |
-          CURRENT_VERSION=$(node -p "require('./package.json').version")
-          NPM_VERSION=$(npm view gb-avatars version 2>/dev/null || echo "none")
-          echo "Local version: $CURRENT_VERSION"
-          echo "npm registry version: $NPM_VERSION"
+      - name: Verify the packed library and README examples
+        run: node test/package.mjs && npm run test:docs
 
-          if [ "$CURRENT_VERSION" != "$NPM_VERSION" ]; then
-            echo "Publishing version $CURRENT_VERSION to npm..."
-            npm publish --access public
-          else
-            echo "Version $CURRENT_VERSION is already published on npm. Skipping publish."
-          fi
+      - name: Check published versions
+        id: registry
+        run: node scripts/check-release.mjs >> "$GITHUB_OUTPUT"
+
+      - name: Publish a new stable version
+        if: steps.registry.outputs.publish == 'true'
+        run: npm publish --access public
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

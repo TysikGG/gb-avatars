@@ -1,4 +1,4 @@
-# Preview performance
+# Performance and package size
 
 These are local measurements on an Apple M5, macOS, Node 22.23.3 and headless Chrome 159.0.8154.113. The baseline was commit `a384f2c`. Each column shows the median of three runs, alternating the baseline and the optimized build. Both used the same frame caps, 48 px avatars, working state and simulated pointer trajectory. See [the benchmark method](architecture.md#verification).
 
@@ -16,3 +16,11 @@ Median JS heap snapshots in MiB for 1, 10, 50 and 100 avatars were 17.2, 28.0, 1
 The preview workflow saves a benchmark JSON file with each artifact. Compare runs on the same hardware. Hosted runner results vary with contention. Package byte limits are checked separately in the package tests.
 
 For the geometry optimization, the projected output was compared with the general polygon implementation over 36 gaze positions and 50 rotations per shape. All 3,440 comparisons matched exactly.
+
+## Package size
+
+Run `npm run build:lib` followed by `npm run --silent size` to print the same report as the CI artifact's `size.json`. All values are bytes.
+
+- `packed` measures the npm tarball. `unpacked` counts both module formats, TypeScript declarations, documentation and package metadata.
+- Each entry in `imports` is a separate minified ES2020 browser build using esbuild with React and React DOM external. The gzip figures estimate transfer size. Application builds share code between imports, so these rows cannot be added together.
+- The interactive and static components share the SVG renderer and the initial pose calculation. For server-only rendering, keep `generateSVG` or `StaticAvatar` in a server module. The client then receives markup without the engine.
