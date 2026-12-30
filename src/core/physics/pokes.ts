@@ -7,7 +7,6 @@
 
 import type { AnimationResult } from '../types.js';
 import { getAnimation } from '../animations/registry.js';
-import '../animations/presets.js'; // Ensure default presets are registered
 
 export interface PokeState {
   poke: string;

@@ -4,7 +4,6 @@
  * Implements mathematical trajectories for the 14 default interactive avatar actions.
  */
 
-import { registerAnimation } from './registry.js';
 import { clamp } from '../math/easing.js';
 import type { AnimationDefinition } from '../types.js';
 
@@ -190,15 +189,3 @@ export const PRESET_ANIMATIONS: Record<string, AnimationDefinition> = {
     label: 'Celebrate'
   }
 };
-
-/**
- * Initializes and registers all built-in preset animations.
- */
-export function initPresetAnimations(): void {
-  for (const [name, def] of Object.entries(PRESET_ANIMATIONS)) {
-    registerAnimation(name, def);
-  }
-}
-
-// Auto-register default presets on load
-initPresetAnimations();

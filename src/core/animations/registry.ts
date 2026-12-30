@@ -5,9 +5,10 @@
  * Allows users to register arbitrary procedural 3D animations at runtime.
  */
 
+import { PRESET_ANIMATIONS } from './presets.js';
 import type { AnimationDefinition } from '../types.js';
 
-const animationsRegistry = new Map<string, AnimationDefinition>();
+const animationsRegistry = new Map<string, AnimationDefinition>(Object.entries(PRESET_ANIMATIONS));
 
 /**
  * Registers a new procedural animation or overrides an existing one.

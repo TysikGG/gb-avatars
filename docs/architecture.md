@@ -3,10 +3,14 @@
 ## From input to SVG
 
 1. The avatar prepares its shape, color, eye layout, size and local configuration. The optional seed selects a stable appearance from the original palette. Explicit props override generated values.
-2. A motion instance advances clip time, state transitions, gaze, blinks and active movements. A temporary reaction takes priority over an animation's face tracks. Afterward the active animation, manual expression or underlying clip supplies the face.
+2. During interactive playback a motion instance advances clip time, state transitions, gaze, blinks and active movements. A temporary reaction takes priority over an animation's face tracks. Afterward the active animation, manual expression or underlying clip supplies the face.
 3. The engine converts Euler angles to a quaternion. During a transition it blends the previous pose into the target pose along the shorter rotation. Translation and scale are blended separately.
 4. The renderer projects a sphere analytically. Other shapes use extrusions, lofted rings, surfaces of revolution or specialized geometry. The projection clips eye contours against the visible surface. Pumpkin uses its own body and stem.
 5. The same SVG tree feeds serialization and DOM updates. Interactive playback patches attributes and existing children. PNG export decodes a serialized frame into an offscreen canvas on demand.
+
+For static rendering the library samples numeric tracks once at the initial frame. It reproduces the player's 15 warm-up steps of up to 16 ms for expression and gaze timing. This path shares track interpolation and geometry with interactive playback. It creates no motion instance, reaction queue or scheduler. The lightweight portrait entry also excludes the state recipes.
+
+Built-in clips use tuples of time, value, easing index and optional cut flag. Key times stay at their original precision. Values and easing handles are rounded to six decimal places. The public clip records expose independent easing arrays. The renderer stores normalized heart coordinates with six decimal places and the two star paths with four. Sparkle uses integer coordinate differences, decoded on first use.
 
 The normalized pointer range is −1 to 1. Positive x points right and positive y points up. The horizontal normalization radius is the element width multiplied by defaultGazeScale. Manual lookAt coordinates take priority over pointer input.
 

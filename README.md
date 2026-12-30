@@ -5,7 +5,7 @@ Create expressive, animated SVG avatars in React or generate an SVG string in Ja
 ## Install
 
 ```sh
-npm install gb-avatars@^2
+npm install gb-avatars@^2.1
 ```
 
 React components require React and React DOM 18 or 19. The core and motion catalog work independently of React. All entry points provide ESM, CommonJS and TypeScript declarations.
@@ -16,6 +16,12 @@ React components require React and React DOM 18 or 19. The core and motion catal
 | `gb-avatars/core` | SVG generation, motion, animation definitions, state recipes and geometry |
 | `gb-avatars/static` | Hook-free StaticAvatar for React Server Components |
 | `gb-avatars/motions` | Optional catalog of 38 movements and createMotionPreset |
+| `gb-avatars/seed` | Generate a deterministic appearance without React or the renderer |
+| `gb-avatars/svg` | Render one SVG with all shapes and initial state poses, without a player |
+| `gb-avatars/shapes` | Named installers for selective builds |
+| `gb-avatars/lite` | Render a portrait without state clips, register custom shapes |
+| `gb-avatars/lite/static` | StaticAvatar with selected shapes, expressions and gaze |
+| `gb-avatars/lite/react` | Interactive Avatar with selected shapes and the complete player |
 
 ## First avatar
 
@@ -30,10 +36,44 @@ export function Assistant() {
 
 Without a seed, each avatar starts as the same green Sparkle with black eyes. String and numeric seeds select a repeatable appearance. Explicit shape, color, eye color and eye spacing take precedence. Seeds are for visual variety and can collide. The original seed palette stays fixed at 26 shapes so existing identities remain stable. Pick any of the 40 shapes explicitly using `ALL_BUILTIN_SHAPES`.
 
+## Smaller bundles in 2.1
+
+Existing imports keep the full shape catalog. For just a stable appearance, import the generator directly.
+
+```ts
+import { generateAvatar } from 'gb-avatars/seed'
+
+export const appearance = generateAvatar('account-42')
+```
+
+For a limited palette, call a named installer once at module scope. Each installer returns its public shape name and can be called repeatedly. Use the same imports on the server and client.
+
+```tsx
+import { Avatar } from 'gb-avatars/lite/react'
+import { bunny } from 'gb-avatars/shapes'
+
+const shape = bunny()
+export function Listener() {
+  return <Avatar shape={shape} state="listening" size={96} />
+}
+```
+
+```ts
+import { generateSVG } from 'gb-avatars/lite'
+import { heart } from 'gb-avatars/shapes'
+
+export const badge = generateSVG({ shape: heart(), expression: 'happy', size: 96 })
+```
+
+Lite includes Blob and Sparkle. An unavailable name falls back to the seeded shape when installed, otherwise to Sparkle. Set an explicit installed shape when using a seed for colors and eye spacing. Registration is shared within a module format. Importing the full catalog in the same application can make more shapes available.
+
+The two lightweight portrait renderers (`lite` and `lite/static`) accept the usual appearance, expression, configuration and gaze options. To include a `state` pose use `gb-avatars/svg` or `gb-avatars/static`. The interactive Lite component supports states and animations. Use named ESM imports with a tree-shaking bundler for smaller downloads. Native imports and CommonJS can load additional definitions.
+
 ## Server rendering and export
 
 ```ts
-import { generateAvatar, generateSVG } from 'gb-avatars/core'
+import { generateAvatar } from 'gb-avatars/seed'
+import { generateSVG } from 'gb-avatars/svg'
 
 const options = generateAvatar('assistant-42')
 export const svg = generateSVG({ ...options, size: 256, idPrefix: 'profile-42' })
@@ -226,6 +266,10 @@ Use one closed silhouette. Simplify compound paths, transforms and arcs before e
 In the keyframe editor, seek and adjust a slider to set a key. Drag markers or use Left and Right to move by 1%, holding Shift for 5%. Neighbors cannot cross. Use Clear face key to remove the face tracks at the cursor. The zoom buttons affect only the preview. The current draft is saved locally when storage is available.
 
 Save JSON exports the editor project. Import JSON accepts this format with a name up to 48 characters, a duration of 0.2–10 seconds, whole percentage key times and values within the sliders' ranges. Files are limited to 128 KiB. Invalid imports leave the draft intact. Undo / redo restores the previous edit. Avatar presets, library settings and JavaScript functions are separate formats.
+
+## Upgrading from 2.0
+
+Seed mappings and entry points are preserved. The renderer stores some contour coordinates and animation values at lower precision. Serialized path strings may change slightly. Rebuild both sides of an SSR application together to keep their markup consistent.
 
 ## Upgrading from 1.1
 

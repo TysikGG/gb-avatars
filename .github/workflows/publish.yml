@@ -37,7 +37,7 @@ jobs:
         run: npm run build:lib
 
       - name: Verify the packed library and README examples
-        run: node test/package.mjs && npm run test:docs
+        run: npm run test:package && npm run test:docs
 
       - name: Check published versions
         id: registry

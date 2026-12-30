@@ -5,7 +5,4 @@ export {
   getRegisteredAnimations
 } from './registry.js';
 
-export {
-  PRESET_ANIMATIONS,
-  initPresetAnimations
-} from './presets.js';
+export { PRESET_ANIMATIONS } from './presets.js';

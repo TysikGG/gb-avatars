@@ -27,7 +27,13 @@ export default defineConfig({
         'react/index': resolve('src/react/index.ts'),
         'core/index': resolve('src/core/index.ts'),
         motions: resolve('src/core/animations/motions.ts'),
-        static: resolve('src/static.tsx')
+        static: resolve('src/static.tsx'),
+        'seed': resolve('src/seed.ts'),
+        'svg': resolve('src/svg.ts'),
+        'shapes': resolve('src/shapes.ts'),
+        'lite/index': resolve('src/lite/index.ts'),
+        'lite/react': resolve('src/lite/react.ts'),
+        'lite/static': resolve('src/lite/static.tsx')
       },
       formats: ['es', 'cjs'],
       fileName: (format, name) => name + (format === 'es' ? '.js' : '.cjs')
@@ -35,7 +41,7 @@ export default defineConfig({
     rollupOptions: {
       external: ['react', 'react-dom', 'react/jsx-runtime'],
       output: {
-        banner: chunk => ['index', 'react/index'].includes(chunk.name) ? '"use client";' : ''
+        banner: chunk => chunk.isEntry && ['index', 'react/index', 'lite/react'].includes(chunk.name) ? '"use client";' : ''
       }
     }
   }

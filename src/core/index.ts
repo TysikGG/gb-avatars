@@ -14,7 +14,8 @@ export {
 export { createMotion } from './motion/motion.js';
 export { OFFICIAL_SHAPES as officialShapes } from './shapes.js';
 
-export { canonicalShape, SHAPE_EYE_LAYOUTS } from './geometry/shapes-table.js';
+export { SHAPE_EYE_LAYOUTS } from './shapes.js';
+export { canonicalShape } from './geometry/shapes-table.js';
 export { createAppearance } from './geometry/palette.js';
 export { computeGaze, computeGazeOrientation } from './physics/gaze.js';
 export { getPokeDuration, computePokesOffset } from './physics/pokes.js';
@@ -112,5 +113,6 @@ export type {
   GravatarProps
 } from './types.js';
 
-export { generateAvatar, generateSVG, type GeneratedAvatar } from './avatar.js';
+export { generateAvatar, type GeneratedAvatar } from './seed.js';
+export { generateSVG } from './snapshot.js';
 export { REACTIONS, type Reaction } from './motion/behavior.js';

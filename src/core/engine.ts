@@ -9,7 +9,15 @@
  * - Rasterizer: Analytical 3D Vector to SVG Serialization Engine
  */
 
-export { renderSvgString, registerCustomShape } from './rasterizer/svg-renderer.js';
+import { installCatalog } from './shapes.js';
+import { renderSvgString as renderFrame } from './rasterizer/svg-renderer.js';
+
+export const renderSvgString: typeof renderFrame = (...args) => {
+  installCatalog();
+  return renderFrame(...args);
+};
+
+export { registerCustomShape } from './rasterizer/svg-renderer.js';
 export { createMotion } from './motion/motion.js';
 export { canonicalShape } from './geometry/shapes-table.js';
 export { createAppearance } from './geometry/palette.js';

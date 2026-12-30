@@ -1,4 +1,4 @@
-import { createAppearance } from './engine.js';
+import { createAppearance } from './geometry/palette.js';
 import type { Appearance, ColorDefinition } from './types.js';
 
 /**

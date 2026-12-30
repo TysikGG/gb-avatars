@@ -11,11 +11,16 @@ for (const { path, size } of pack.files) {
 
 // Bundle each public import separately, as a consumer would. Do not add these sizes together.
 const imports = {};
-for (const [name, entry] of [
+for (const [name, entry, label = name] of [
   ['Avatar', 'gb-avatars'],
   ['StaticAvatar', 'gb-avatars/static'],
   ['generateSVG', 'gb-avatars/core'],
-  ['generateAvatar', 'gb-avatars/core'],
+  ['generateAvatar', 'gb-avatars/seed'],
+  ['generateAvatar', 'gb-avatars/core', 'generateAvatarCore'],
+  ['generateSVG', 'gb-avatars/svg', 'svg'],
+  ['generateSVG', 'gb-avatars/lite', 'liteSVG'],
+  ['StaticAvatar', 'gb-avatars/lite/static', 'liteStaticAvatar'],
+  ['Avatar', 'gb-avatars/lite/react', 'liteAvatar'],
   ['createMotionPreset', 'gb-avatars/motions']
 ]) {
   const result = await build({
@@ -24,7 +29,7 @@ for (const [name, entry] of [
     format: 'esm', external: ['react', 'react-dom']
   });
   const { contents } = result.outputFiles[0];
-  imports[name] = { minified: contents.length, gzip: gzipSync(contents).length };
+  imports[label] = { minified: contents.length, gzip: gzipSync(contents).length };
 }
 console.log(JSON.stringify({
   version: pack.version, unit: 'bytes', packed: pack.size, unpacked: pack.unpackedSize, groups, imports

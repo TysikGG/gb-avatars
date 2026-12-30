@@ -1,6 +1,6 @@
 {
   "name": "gb-avatars",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Interactive procedural 3D vector avatar engine and React component with pure CPU SVG rasterization, dynamic perspective eye tracking, and spring physics. No WebGL. Only PNG export needs canvas.",
   "type": "module",
   "main": "./lib/index.cjs",
@@ -31,8 +31,39 @@
       "types": "./lib/static.d.ts",
       "import": "./lib/static.js",
       "require": "./lib/static.cjs"
+    },
+    "./seed": {
+      "types": "./lib/seed.d.ts",
+      "import": "./lib/seed.js",
+      "require": "./lib/seed.cjs"
+    },
+    "./svg": {
+      "types": "./lib/svg.d.ts",
+      "import": "./lib/svg.js",
+      "require": "./lib/svg.cjs"
+    },
+    "./shapes": {
+      "types": "./lib/shapes.d.ts",
+      "import": "./lib/shapes.js",
+      "require": "./lib/shapes.cjs"
+    },
+    "./lite": {
+      "types": "./lib/lite/index.d.ts",
+      "import": "./lib/lite/index.js",
+      "require": "./lib/lite/index.cjs"
+    },
+    "./lite/react": {
+      "types": "./lib/lite/react.d.ts",
+      "import": "./lib/lite/react.js",
+      "require": "./lib/lite/react.cjs"
+    },
+    "./lite/static": {
+      "types": "./lib/lite/static.d.ts",
+      "import": "./lib/lite/static.js",
+      "require": "./lib/lite/static.cjs"
     }
   },
+  "sideEffects": ["./lib/**/*.cjs"],
   "files": [
     "lib",
     "README.md",
@@ -49,7 +80,8 @@
     "typecheck": "tsc --noEmit",
     "prepublishOnly": "npm test && npm run build:lib",
     "build:preview": "tsc && vite build --mode preview",
-    "verify:preview": "npm run build:lib && node test/package.mjs && npm run test:docs && npm run build:preview && node test/browser.mjs",
+    "verify:preview": "npm run build:lib && npm run test:package && npm run test:docs && npm run build:preview && node test/browser.mjs",
+    "test:package": "node test/package.mjs && node test/bundles.mjs",
     "test:docs": "node test/docs.mjs",
     "test:matrix": "node test/matrix.mjs",
     "size": "node scripts/size.mjs",

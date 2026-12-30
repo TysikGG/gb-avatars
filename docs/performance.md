@@ -23,4 +23,6 @@ Run `npm run build:lib` followed by `npm run --silent size` to print the same re
 
 - `packed` measures the npm tarball. `unpacked` counts both module formats, TypeScript declarations, documentation and package metadata.
 - Each entry in `imports` is a separate minified ES2020 browser build using esbuild with React and React DOM external. The gzip figures estimate transfer size. Application builds share code between imports, so these rows cannot be added together.
-- The interactive and static components share the SVG renderer and the initial pose calculation. For server-only rendering, keep `generateSVG` or `StaticAvatar` in a server module. The client then receives markup without the engine.
+- Interactive and static components share geometry, eye interpolation and projection. The static sampler computes the initial pose independently. For server-only rendering, keep `generateSVG` or `StaticAvatar` in a server module. The client then receives markup without the engine.
+
+The Lite measurements include the default Sparkle and Blob. Importing additional models increases the bundle. The bundle tests build isolated consumers with individual installers, ensure unused presets are dropped and compare every installed shape to its full-catalog counterpart. `generateAvatarCore` checks tree shaking through the existing core entry. Use `gb-avatars/seed` for direct Node imports that skip the renderer entirely.
