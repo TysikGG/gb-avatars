@@ -155,6 +155,17 @@ try {
   await button('New').click();
   await page.getByLabel('Animation name').fill('Test pose');
   const rest = await pose.innerHTML();
+  const originalWidth = (await pose.boundingBox()).width;
+  const codeBeforeZoom = await page.locator('.snippet').innerText();
+  await button('Zoom out').click();
+  await expect(button('Reset preview zoom')).toHaveText('90%');
+  expect((await pose.boundingBox()).width).toBeCloseTo(originalWidth * .9, 2);
+  await button('Zoom in').click();
+  await button('Zoom in').click();
+  expect((await pose.boundingBox()).width).toBeCloseTo(originalWidth * 1.1, 2);
+  await button('Reset preview zoom').click();
+  expect((await pose.boundingBox()).width).toBe(originalWidth);
+  expect(await page.locator('.snippet').innerText()).toBe(codeBeforeZoom);
   await range('Roll', 45);
   await expect.poll(() => pose.innerHTML()).not.toEqual(rest);
   await range('Playhead', 25);

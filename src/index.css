@@ -283,6 +283,13 @@ body {
 @media (max-height: 610px) { .preview-column > .stage-card { position: static; } }
 
 .pose-stage, .pose-stage:active { cursor: default; transform: none; }
+.pose-stage { overflow: hidden; }
+.pose-stage svg { display: block; overflow: visible; }
+.stage-zoom { display: flex; margin-inline: auto; padding: 2px; background: #101218; border: 1px solid #303747; border-radius: 20px; }
+.stage-zoom button { cursor: pointer; border: 0; border-radius: 16px; background: transparent; color: var(--text-main); font: 18px system-ui; min-width: 34px; height: 32px; }
+.stage-zoom button:nth-child(2) { font: 13px ui-monospace, monospace; width: 54px; }
+.stage-zoom button:hover:enabled { background: #252833; }
+.stage-zoom button:disabled { opacity: .35; cursor: default; }
 .preview-column .live-state { overflow-wrap: anywhere; min-width: 0; }
 .animator h2 { font-size: 1.05rem; }
 .animator .lab-player { background: linear-gradient(125deg,#183236,#171b26); border-color: #30504d; }

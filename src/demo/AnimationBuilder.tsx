@@ -36,6 +36,7 @@ const round = (n: number) => Math.round(n * 100) / 100;
 export function AnimationBuilder({ host, options, frozen, enable, draft, change }: {
   host: HTMLElement; enable: () => void; options: AvatarOptions; frozen: boolean; draft: Draft; change: (next: Draft) => void;
 }) {
+  const [stageZoom, setStageZoom] = useState(100);
   const [time, setTime] = useState(() => percent(draft.keyframes[Math.floor(draft.keyframes.length / 2)]));
   const [playing, play] = useState(false);
   const [loop, setLoop] = useState(true);
@@ -125,7 +126,15 @@ export function AnimationBuilder({ host, options, frozen, enable, draft, change 
     onPointerCancel={() => { gesture.current = undefined; }}
     onBlur={() => { gesture.current = undefined; }}>
     {createPortal(<div className="stage-card">
-      <div className="avatar-stage pose-stage"><div ref={canvas} className="avatar-host" role="img" aria-label="Animation preview" /></div>
+      <div className="avatar-stage pose-stage">
+        <div ref={canvas} className="avatar-host" role="img" aria-label="Animation preview"
+          style={{ transform: `scale(${stageZoom / 100})` }} />
+      </div>
+      <div className="stage-zoom" role="group" aria-label="Preview zoom">
+        <button aria-label="Zoom out" disabled={stageZoom === 10} onClick={() => setStageZoom(stageZoom - 10)}>−</button>
+        <button aria-label="Reset preview zoom" title="Reset to 100%" onClick={() => setStageZoom(100)}>{stageZoom}%</button>
+        <button aria-label="Zoom in" disabled={stageZoom === 200} onClick={() => setStageZoom(stageZoom + 10)}>+</button>
+      </div>
       <div className="tool-row"><span className="live-state">{name}</span>
         <output>{(time * duration / 100).toFixed(2)} / {duration.toFixed(2)} s</output></div>
       <div className="tool-row">
