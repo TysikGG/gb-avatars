@@ -1,3 +1,4 @@
+import { HighlightedCode } from './HighlightedCode';
 import { useState } from 'react';
 import { saveBlob } from '../react/svg';
 import type { AvatarOptions } from '../core';
@@ -27,6 +28,6 @@ export function CodeSnippet({ options }: { options: AvatarOptions }) {
       <button className="chip-btn" onClick={() => saveBlob(new Blob([json], { type: 'application/json' }), 'avatar.json')}>Save JSON</button>
       <button className="chip-btn" onClick={copy}>{message}</button>
     </div>
-    <pre className="snippet"><code>{code}</code></pre>
+    <HighlightedCode code={code} />
   </section>;
 }

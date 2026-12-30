@@ -6,6 +6,7 @@ import { BehaviorPanel } from './demo/BehaviorPanel';
 import { InDev, useExperiments } from './demo/InDev';
 import { TelemetryHUD } from './demo/TelemetryHUD';
 import { CustomShapeStudio } from './demo/CustomShapeStudio';
+import { useTimingPreview } from './demo/useTimingPreview';
 import { ConfigStudio } from './demo/ConfigStudio';
 import { CodeSnippet } from './demo/CodeSnippet';
 import { generateAvatar, updateEngineConfig, type PerformanceMode, type AvatarHandle, type Reaction } from './core';
@@ -59,6 +60,7 @@ export function App() {
   const [previewHost, setPreviewHost] = useState<HTMLElement | null>(null);
   const [draft, setDraft] = useState(readAnimation);
   const heroRef = useRef<AvatarHandle>(null);
+  const timing = useTimingPreview(heroRef, activeTab === 'config', frozen || mode === 'static');
   const heroHostRef = useRef<HTMLDivElement>(null);
 
   // Track pointer gaze for telemetry
@@ -71,12 +73,14 @@ export function App() {
   const inDev = activeTab === 'indev';
   const lab = useExperiments(heroRef, inDev && !frozen);
   const selectState = React.useCallback((id: string) => {
+    timing.show();
     const current = heroRef.current;
     if (current?.getState() === id) current.setState(id);
     else setAgentState(id);
   }, [setAgentState]);
 
   const heroOptions = inDev ? { ...options, state: undefined, size: 260, expression: lab.item.expression }
+    : timing.label ? { ...options, state: undefined, expression: 'neutral' as const }
     : { ...options, ...avatarProps };
   const poke = (name: string) => {
     const avatar = heroRef.current;
@@ -103,7 +107,8 @@ export function App() {
         >
           <Avatar
             ref={heroRef}
-            key={inDev ? 'lab' : 'studio'}
+            key={inDev ? 'lab' : timing.label ?? 'studio'}
+            autoBlink={!timing.label}
             {...heroOptions}
             performance={inDev ? lab.paused ? 'static' : 'auto' : mode}
             reducedMotion={allowMotion ? 'never' : 'system'}
@@ -111,14 +116,15 @@ export function App() {
             onReady={() => { setReaction(undefined); if (inDev && !lab.paused && !lab.ended) lab.start(); }}
             onReactionEnd={() => setReaction(undefined)}
             aria-label="Spin avatar"
-            isFollowingPointer={!inDev && !['turntable', 'showcase', 'sleeping'].includes(agentState)}
+            isFollowingPointer={!inDev && !timing.label && !['turntable', 'showcase', 'sleeping'].includes(agentState)}
             interactive
             pokeOnClick="spin"
           />
         </div>
 
         <div className="tool-row">
-          <span className="live-state" aria-live="polite">{inDev ? lab.item.name : reaction ?? agentState}</span>
+          <span className="live-state" aria-live="polite">{inDev ? lab.item.name : timing.label ?? reaction ?? agentState}</span>
+          {timing.label && <button className="chip-btn" onClick={() => timing.show()}>Exit preview</button>}
           {!inDev && <select aria-label="Performance" value={mode} onChange={e => setMode(e.target.value as PerformanceMode)}>
             {['auto', 'quality', 'balanced', 'eco', 'static'].map(value => <option key={value}>{value}</option>)}
           </select>}
@@ -199,7 +205,7 @@ export function App() {
         )}
 
         {/* Tab 3: Dynamic Engine Config Studio */}
-        {activeTab === 'config' && <ConfigStudio />}
+        {activeTab === 'config' && <ConfigStudio preview={timing.show} />}
       </div>
 
       {!inDev && !editing && <>

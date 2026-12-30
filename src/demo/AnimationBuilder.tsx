@@ -1,3 +1,4 @@
+import { HighlightedCode } from './HighlightedCode';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { defineAnimation, type AnimationKeyframe, type AvatarOptions } from '../core';
@@ -101,6 +102,16 @@ export function AnimationBuilder({ host, options, frozen, enable, draft, change 
     const frames = [...keyframes.filter(f => f !== frame), next].sort((a, b) => a.at - b.at);
     update({ ...draft, keyframes: frames }, percent(next));
   }
+  // Keep the captured button mounted and leave at least one tick between neighbours.
+  function moveFrame(index: number, target: number) {
+    const min = index ? percent(keyframes[index - 1]) + 1 : 0;
+    const max = index + 1 < keyframes.length ? percent(keyframes[index + 1]) - 1 : 100;
+    const t = Math.max(min, Math.min(max, Math.round(target)));
+    if (t === percent(keyframes[index])) return;
+    const frames = keyframes.slice();
+    frames[index] = { ...frames[index], at: t / 100 };
+    update({ ...draft, keyframes: frames }, t);
+  }
   function capture() {
     put({ shift: round(pose.shift ?? 0), lift: round(pose.lift ?? 0), pitch: round(pose.pitch ?? 0),
       yaw: round(pose.yaw ?? 0), roll: round(pose.roll ?? 0), zoom: round(pose.zoom ?? 1),
@@ -125,7 +136,7 @@ export function AnimationBuilder({ host, options, frozen, enable, draft, change 
     onPointerUp={() => { gesture.current = undefined; }}
     onPointerCancel={() => { gesture.current = undefined; }}
     onBlur={() => { gesture.current = undefined; }}>
-    {createPortal(<div className="stage-card">
+    {createPortal(<><div className="stage-card">
       <div className="avatar-stage pose-stage">
         <div ref={canvas} className="avatar-host" role="img" aria-label="Animation preview"
           style={{ transform: `scale(${stageZoom / 100})` }} />
@@ -141,11 +152,21 @@ export function AnimationBuilder({ host, options, frozen, enable, draft, change 
         <button className="chip-btn" onClick={() => download(false)}>Save SVG</button>
         <button className="chip-btn" onClick={() => download(true)}>Save PNG</button>
       </div>
-    </div>, host)}
+    </div>
+    <section className="controls-card">
+    <div className="tool-row">
+      <strong>Animation code</strong>
+      <button className="chip-btn" onClick={() => saveBlob(new Blob([json], { type: 'application/json' }), 'animation.json')}>Save JSON</button>
+      <button className="chip-btn active" onClick={copy}>Copy code</button>
+    </div>
+    {feedback && <small role="status">{feedback}</small>}
+    <HighlightedCode code={code} />
+    </section></>, host)}
     <div className="section-head"><h2>Animation builder</h2><span>{saved ? 'Saved locally' : 'Session only'}</span></div>
     <div className="tool-row">
       <input aria-label="Animation name" maxLength={48} value={draft.name} placeholder="My animation"
         onChange={e => update({ ...draft, name: e.target.value })} />
+      <button className="chip-btn" onClick={() => update(example, 50)}>Load example</button>
       <button className="chip-btn" disabled={!previous} onClick={() => previous && update(previous)}>Undo / redo</button>
       <button className="chip-btn" onClick={() => update({ name: 'My animation', duration: 1, keyframes: [{ at: .5, lift: 0 }] }, 50)}>New</button>
     </div>
@@ -163,8 +184,28 @@ export function AnimationBuilder({ host, options, frozen, enable, draft, change 
         onChange={e => update({ ...draft, duration: +e.target.value })}/><output>{duration.toFixed(1)} s</output></label>
       <div className="section-head"><strong>Keyframes · {keyframes.length}</strong><span>{cursor}%</span></div>
       <div className="keyline">
-        {keyframes.map(f => <button key={f.at} aria-label={'Keyframe ' + percent(f) + '%'}
-          aria-pressed={frame === f} style={{ left: percent(f) + '%' }} onClick={() => seek(percent(f))}/>)}
+        {keyframes.map((f, index) => <button key={index} aria-label={'Keyframe ' + percent(f) + '%'}
+          title={percent(f) + '% · Drag or use arrow keys'}
+          aria-pressed={frame === f} style={{ left: percent(f) + '%' }}
+          onPointerDown={event => {
+            if (!event.isPrimary || event.button !== 0) return;
+            event.currentTarget.focus();
+            gesture.current = draft;
+            event.currentTarget.setPointerCapture(event.pointerId);
+            seek(percent(f));
+          }}
+          onPointerMove={event => {
+            if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
+            const rect = event.currentTarget.parentElement!.getBoundingClientRect();
+            moveFrame(index, (event.clientX - rect.left) * 100 / rect.width);
+          }}
+          onLostPointerCapture={() => { gesture.current = undefined; }}
+          onKeyDown={event => {
+            if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+            event.preventDefault();
+            moveFrame(index, percent(f) + (event.key === 'ArrowLeft' ? -1 : 1) * (event.shiftKey ? 5 : 1));
+          }}
+          onClick={() => seek(percent(f))}/>)}
         <input aria-label="Playhead" type="range" min="0" max="100" value={cursor} onChange={e => seek(+e.target.value)} />
       </div>
       <div className="tool-row">
@@ -192,12 +233,5 @@ export function AnimationBuilder({ host, options, frozen, enable, draft, change 
           else put({ [key]: v });
         }}/><output>{step === 1 ? Math.round(value) + '°' : value.toFixed(2)}</output></label>;
     })}
-    <div className="tool-row">
-      <button className="chip-btn" onClick={() => update(example, 50)}>Load example</button>
-      <button className="chip-btn" onClick={() => saveBlob(new Blob([json], { type: 'application/json' }), 'animation.json')}>Save JSON</button>
-      <button className="chip-btn active" onClick={copy}>Copy code</button>
-    </div>
-    {feedback && <small role="status">{feedback}</small>}
-    <pre className="snippet"><code>{code}</code></pre>
   </section>;
 }

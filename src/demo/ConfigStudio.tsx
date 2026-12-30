@@ -2,13 +2,16 @@ import React, { useState } from 'react';
 import { useEngineConfig } from '../react/useEngineConfig';
 import type { EngineConfig } from '../core/config';
 
-export function ConfigStudio() {
+import type { TimingField } from './useTimingPreview';
+
+export function ConfigStudio({ preview }: { preview: (field?: TimingField) => void }) {
   const { config, defaults, updateConfig, resetConfig } = useEngineConfig();
   const [activeCategory, setActiveCategory] = useState<keyof EngineConfig>('gaze');
   const [copied, setCopied] = useState(false);
 
   // Quick tuning presets
   const applyPreset = (presetName: string) => {
+    preview();
     switch (presetName) {
       case 'default':
         resetConfig();
@@ -121,7 +124,7 @@ export function ConfigStudio() {
           <button
             key={c.id}
             type="button"
-            onClick={() => setActiveCategory(c.id)}
+            onClick={() => { preview(); setActiveCategory(c.id); }}
             style={{
               flex: 1,
               whiteSpace: 'nowrap',
@@ -161,7 +164,7 @@ export function ConfigStudio() {
           </span>
           <button
             type="button"
-            onClick={() => resetConfig(activeCategory)}
+            onClick={() => { preview(); resetConfig(activeCategory); }}
             style={{
               background: '#1c1e26',
               border: '1px solid #303542',
@@ -303,7 +306,7 @@ export function ConfigStudio() {
               step={0.02}
               value={config.motion.blinkDuration}
               defaultValue={defaults.motion.blinkDuration}
-              onChange={(val) => updateConfig({ motion: { blinkDuration: val } })}
+              onChange={val => { preview('blinkDuration'); updateConfig({ motion: { blinkDuration: val } }); }}
             />
             <SliderField
               label="Blink Reopen Bounce"
@@ -313,7 +316,7 @@ export function ConfigStudio() {
               step={0.01}
               value={config.motion.blinkBounce}
               defaultValue={defaults.motion.blinkBounce}
-              onChange={(val) => updateConfig({ motion: { blinkBounce: val } })}
+              onChange={val => { preview('blinkBounce'); updateConfig({ motion: { blinkBounce: val } }); }}
             />
             <SliderField
               label="Expression Morph Duration"
@@ -324,7 +327,7 @@ export function ConfigStudio() {
               step={0.02}
               value={config.motion.morphDuration}
               defaultValue={defaults.motion.morphDuration}
-              onChange={(val) => updateConfig({ motion: { morphDuration: val } })}
+              onChange={val => { preview('morphDuration'); updateConfig({ motion: { morphDuration: val } }); }}
             />
             <SliderField
               label="Blink Expression Morph (Lid Morph)"
@@ -335,7 +338,7 @@ export function ConfigStudio() {
               step={0.05}
               value={config.motion.lidMorphDuration}
               defaultValue={defaults.motion.lidMorphDuration}
-              onChange={(val) => updateConfig({ motion: { lidMorphDuration: val } })}
+              onChange={val => { preview('lidMorphDuration'); updateConfig({ motion: { lidMorphDuration: val } }); }}
             />
             <SliderField
               label="Look Transition Duration"
@@ -346,7 +349,7 @@ export function ConfigStudio() {
               step={0.05}
               value={config.motion.lookTransitionDuration}
               defaultValue={defaults.motion.lookTransitionDuration}
-              onChange={(val) => updateConfig({ motion: { lookTransitionDuration: val } })}
+              onChange={val => { preview('lookTransitionDuration'); updateConfig({ motion: { lookTransitionDuration: val } }); }}
             />
             <SliderField
               label="Default Camera Zoom"
@@ -356,7 +359,7 @@ export function ConfigStudio() {
               step={0.05}
               value={config.motion.defaultZoom}
               defaultValue={defaults.motion.defaultZoom}
-              onChange={(val) => updateConfig({ motion: { defaultZoom: val } })}
+              onChange={val => { preview('defaultZoom'); updateConfig({ motion: { defaultZoom: val } }); }}
             />
           </div>
         )}
@@ -486,7 +489,7 @@ export function ConfigStudio() {
       <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end', alignItems: 'center' }}>
         <button
           type="button"
-          onClick={() => resetConfig()}
+          onClick={() => { preview(); resetConfig(); }}
           style={{
             background: '#20232c',
             border: '1px solid #303542',
@@ -601,6 +604,7 @@ function SliderField({
         {description}
       </div>
       <input
+        aria-label={label}
         type="range"
         min={min}
         max={max}

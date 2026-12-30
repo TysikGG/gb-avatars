@@ -148,6 +148,27 @@ try {
   await expect(page.getByLabel('Seed', { exact: true })).toHaveValue('alex');
   await expect(button('Searching')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('pre')).not.toContainText('"effect"');
+  await button('Engine').click();
+  await page.getByRole('button', { name: /Motion & Timing/ }).click();
+  const zoom = page.getByLabel('Default Camera Zoom');
+  await zoom.fill('0.4');
+  const small = await hero.locator('svg').innerHTML();
+  await zoom.fill('0.9');
+  await expect.poll(() => hero.locator('svg').innerHTML()).not.toEqual(small);
+  await page.getByLabel('Blink Duration', { exact: true }).fill('0.8');
+  await expect(page.locator('.live-state')).toHaveText('Blink');
+  const beforeBlink = await hero.locator('svg').innerHTML();
+  await expect.poll(() => hero.locator('svg').innerHTML(), { timeout: 900 }).not.toEqual(beforeBlink);
+  for (const [label, value] of [
+    ['Blink Reopen Bounce', '1.2'], ['Expression Morph Duration', '0.7'],
+    ['Blink Expression Morph (Lid Morph)', '0.9'], ['Look Transition Duration', '1.1']
+  ]) {
+    await page.getByLabel(label, { exact: true }).fill(value);
+    const start = await hero.locator('svg').innerHTML();
+    await expect.poll(() => hero.locator('svg').innerHTML(), { timeout: 900 }).not.toEqual(start);
+  }
+  await button('Exit preview').click();
+  await expect(page.locator('.preview-column .snippet .syntax-key').first()).toBeVisible();
   await button('Animate').click();
   const pose = page.getByRole('img', { name: 'Animation preview' }).locator('svg');
   const range = async (label, value) => page.getByRole('slider', { name: label, exact: true }).fill(String(value));
@@ -171,6 +192,19 @@ try {
   await range('Playhead', 25);
   await button('+ Keyframe').click();
   await range('Lift', .4);
+  const marker = button('Keyframe 25%');
+  const track = await page.locator('.keyline').boundingBox();
+  const handle = await marker.boundingBox();
+  await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(track.x + track.width * .37, handle.y, { steps: 6 });
+  await expect(button('Keyframe 37%')).toBeVisible();
+  await page.mouse.up();
+  await button('Undo / redo').click();
+  await marker.click();
+  await marker.press('ArrowRight');
+  await expect(button('Keyframe 26%')).toBeVisible();
+  await expect(page.locator('.preview-column .snippet .syntax-number').first()).toBeVisible();
   await range('Frame time', 30);
   await page.getByLabel('Easing').selectOption('linear');
   await expect(page.locator('.snippet')).toContainText('"at": 0.3');
@@ -194,6 +228,9 @@ try {
   await expect(button('Keyframe 30%')).toBeVisible();
   await page.setViewportSize({ width: 375, height: 812 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+  const snippetBox = await page.locator('.snippet').boundingBox();
+  expect(snippetBox.height).toBeGreaterThanOrEqual(360);
+  expect(snippetBox.y).toBeGreaterThan((await pose.boundingBox()).y);
   await page.setViewportSize({ width: 1280, height: 800 });
   await button('InDev').click();
   for (const family of ['Flight', 'Elastic', 'Rhythm', 'Illusions']) {

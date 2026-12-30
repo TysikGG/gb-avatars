@@ -343,7 +343,7 @@ registerCustomShape('diamond', {
 Open **Animate** in the studio (or append `#animate` to the preview URL). The preview uses the shape, color and expression selected in Builder. Start with Spring hop or choose **New**. The browser keeps one local draft when storage is available.
 
 1. Move the playhead to a percentage of the total duration. Adjust a pose slider to create a keyframe on that channel, or use **+ Keyframe** to capture the whole pose.
-2. Select a diamond to edit its timing and incoming easing. Missing start and end values return to neutral automatically.
+2. Drag a diamond to retime it, or focus it and use the arrow keys (hold Shift for 5% steps). Select a diamond to edit its incoming easing. Missing start and end values return to neutral automatically.
 3. Rewind and play the result. Toggle **Loop** to check the ending. **Undo / redo** switches between the last two edits.
 4. Choose **Copy code** and pass the exported object to `<Avatar pokeOnClick={animation} />`. **Save JSON** downloads the options for `defineAnimation()`. SVG and PNG save the current pose.
 
