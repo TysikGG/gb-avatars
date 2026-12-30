@@ -47,6 +47,17 @@ try {
     const svg = document.querySelector('svg');
     return svg.querySelector('path').getAttribute('d') === doc.querySelector('path').getAttribute('d');
   })).toBe(true);
+  await page.evaluate(() => {
+    window.avatar.current.poke(window.hop);
+    window.setLookAt([0, 0]);
+  });
+  await page.waitForFunction(() => window.events.includes('end tiny-hop'));
+  await page.getByRole('button').click();
+  await page.waitForFunction(() => window.events.length >= 6);
+  expect(await page.evaluate(() => window.events.slice(2))).toEqual([
+    'start tiny-hop', 'end tiny-hop', 'start tiny-hop', 'end tiny-hop'
+  ]);
+  await page.evaluate(() => window.setLookAt(null));
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.waitForTimeout(120);
   const paused = await page.evaluate(() => window.firstMotion.time);

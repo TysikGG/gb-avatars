@@ -655,10 +655,14 @@ export function createMotion(options: MotionOptions = {}): MotionInstance {
       syncFace();
     },
 
-    poke(type: string, { turns = 1 } = {}) {
+    poke(type, { turns = 1 } = {}) {
       activePokes = [
         ...activePokes,
-        { poke: type, t: 0, turns: Math.max(1, Math.round(turns)) }
+        {
+          poke: typeof type === 'string' ? type : type.name,
+          animation: typeof type === 'string' ? undefined : type,
+          t: 0, turns: Math.max(1, Math.round(turns))
+        }
       ];
     },
 
@@ -780,7 +784,7 @@ export function createMotion(options: MotionOptions = {}): MotionInstance {
         activePokes = [];
         for (const poke of previous) {
           poke.t += stepDt;
-          if (poke.t < getPokeDuration(poke.poke, poke.turns)) activePokes.push(poke);
+          if (poke.t < (poke.animation?.duration ?? getPokeDuration(poke.poke, poke.turns))) activePokes.push(poke);
           else options.onAnimationEnd?.(poke.poke);
         }
       }

@@ -206,7 +206,7 @@ The handle captures the current pose. PNG and downloads require browser APIs. Fo
 | `isStatic` | `boolean` | `false` | When true, renders a single static resting frame without starting a `requestAnimationFrame` loop. Ideal for lists and avatar thumbnails. |
 | `autoBlink` | `boolean` | `true` | Enables spontaneous natural eyelid blinking. |
 | `interactive` | `boolean` | `true` | When true, clicking triggers poke animations. |
-| `pokeOnClick` | `PokeType \| string \| false` | `'spin'` | Animation triggered on click (`spin`, `bounce`, `nod`, `shake`, etc., or `false` to disable). |
+| `pokeOnClick` | `PokeType \| string \| CustomAnimation \| false` | `'spin'` | Animation triggered on click (`spin`, `bounce`, `nod`, `shake`, etc., or `false` to disable). |
 | `onPoke` | `(type: string) => void` | `undefined` | Callback fired when a poke animation starts. |
 | `className` | `string` | `''` | CSS class name applied to container element. |
 | `style` | `React.CSSProperties` | `{}` | Inline CSS styling applied to container element. |
@@ -336,9 +336,50 @@ registerCustomShape('diamond', {
 
 ---
 
-## 🎬 Custom 3D Procedural Animations
+## Custom animations
 
-Register user-defined procedural animation trajectories that seamlessly blend into the avatar's physics:
+Use `defineAnimation` to build a reusable movement. Pass it directly to a component, a ref or Core. Two avatars can use different animations with the same name.
+
+```tsx
+import { Avatar, defineAnimation } from 'gb-avatars';
+
+const jump = defineAnimation({
+  name: 'jump',
+  duration: 0.8,
+  keyframes: [
+    { at: 0.18, lift: 0, squash: [1.15, 0.8] },
+    { at: 0.32, squash: [0.9, 1.1] },
+    { at: 0.5, lift: 0.55, roll: 12, easing: 'easeOut' },
+    { at: 0.82, lift: 0, squash: [1.12, 0.85], easing: 'easeIn' }
+  ]
+});
+
+export function JumpingAvatar() {
+  return <Avatar pokeOnClick={jump} />;
+}
+```
+
+- Call `ref.current?.poke(jump)` from React or `motion.poke(jump)` on a Core motion instance. Import `defineAnimation` from `gb-avatars/core` for React-free projects.
+- Set `duration` in seconds. Use strictly increasing `at` values between 0 and 1. Each property interpolates independently. Missing endpoints default to rest, so a single middle keyframe works.
+- Set `pitch`, `yaw` and `roll` in degrees, `shift` and `lift` in model units, and `zoom` and `squash: [x, y]` as positive scale factors.
+- Set `easing` on the animation or on the destination keyframe. Choose `easeInOut` (default), `linear`, `easeIn`, `easeOut` or `step`.
+- Concurrent calls combine offsets and multiply scales. React callbacks receive the animation name. Playback ends by removing the movement, so finish at rest or a full turn for a smooth return.
+
+For procedural motion, supply a function of normalized progress.
+
+```ts
+import { defineAnimation } from 'gb-avatars/core';
+
+const sway = defineAnimation({
+  name: 'sway',
+  duration: 1.5,
+  evaluate: p => ({ roll: 15 * Math.sin(2 * Math.PI * p) })
+});
+```
+
+### Global animation registry
+
+Use `registerAnimation` when you want to trigger an animation by string across the whole app. You can also register a compiled animation with `registerAnimation(jump.name, jump)`.
 
 ```typescript
 import { registerAnimation, Avatar } from 'gb-avatars';

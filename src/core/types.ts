@@ -98,6 +98,8 @@ export interface AnimationResult {
   squash?: [number, number]; // [scaleX, scaleY] multipliers
 }
 
+export type AnimationInput = PokeType | string | import('./animations/define.js').CustomAnimation;
+
 export interface AnimationDefinition {
   duration: number | ((turns: number) => number);
   evaluate: (progress: number, turns?: number) => AnimationResult;
@@ -148,7 +150,7 @@ export interface MotionInstance {
   setGaze(gaze: [number, number] | null): void;
   setGazeAlways?(always: boolean): void;
   look?(target: string): void;
-  poke(type: PokeType | string, options?: { turns?: number }): void;
+  poke(type: AnimationInput, options?: { turns?: number }): void;
   blink(): void;
   play?(): void;
   pause?(): void;
@@ -171,7 +173,7 @@ export interface MotionInstance {
 
 export interface AvatarHandle {
   react(type: Reaction): void;
-  poke(type?: PokeType | string): void;
+  poke(type?: AnimationInput): void;
   blink(): void;
   setExpression(expression: Expression | string): void;
   setState(state: AgentState): void;
@@ -224,7 +226,7 @@ export interface AvatarProps extends AvatarOptions {
   isStatic?: boolean;
   autoBlink?: boolean;
   interactive?: boolean;
-  pokeOnClick?: PokeType | string | false;
+  pokeOnClick?: AnimationInput | false;
   onPoke?: (type: PokeType | string) => void;
   onStateChange?: (state: AgentState, prevState: AgentState) => void;
   className?: string;

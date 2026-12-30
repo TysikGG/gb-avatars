@@ -7,7 +7,7 @@ import { prepareAvatar } from '../core/avatar.js';
 import { normalizeExpression } from '../core/expressions.js';
 import { computeGaze } from '../core/physics/gaze.js';
 import { renderSvgTree } from '../core/rasterizer/svg-renderer.js';
-import type { AvatarHandle, AvatarProps as Options } from '../core/types.js';
+import type { AnimationInput, AvatarHandle, AvatarProps as Options } from '../core/types.js';
 import { AvatarContext } from './AvatarProvider.js';
 import { subscribe } from './scheduler.js';
 import { patchSvg, saveBlob, toPNG } from './svg.js';
@@ -108,12 +108,13 @@ export const Avatar = forwardRef<AvatarHandle, AvatarProps>(function Avatar(prop
     motion.blink();
     latest.current.onBlink?.();
   }
-  function poke(type = 'spin') {
+  function poke(type: AnimationInput = 'spin') {
+    const name = typeof type === 'string' ? type : type.name;
     if (!frozen) {
       motion.poke(type);
-      latest.current.onAnimationStart?.(type);
+      latest.current.onAnimationStart?.(name);
     }
-    latest.current.onPoke?.(type);
+    latest.current.onPoke?.(name);
   }
 
   useEffect(() => {

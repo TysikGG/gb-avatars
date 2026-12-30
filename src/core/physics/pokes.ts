@@ -10,6 +10,7 @@ import '../animations/presets.js'; // Ensure default presets are registered
 
 export interface PokeState {
   poke: string;
+  animation?: import('../animations/define.js').CustomAnimation;
   t: number;
   turns: number;
 }
@@ -47,7 +48,7 @@ export function computePokesOffset(pokes: PokeState[]): PokeOffset {
   let squashY = 1;
 
   for (const item of pokes) {
-    const anim = getAnimation(item.poke);
+    const anim = item.animation ?? getAnimation(item.poke);
     if (!anim) continue;
 
     const duration = typeof anim.duration === 'function' ? anim.duration(item.turns) : anim.duration;

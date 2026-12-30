@@ -1,7 +1,8 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { hydrateRoot } from 'react-dom/client';
-import { Avatar, AvatarProvider, useAgentAvatar, type AvatarHandle } from 'gb-avatars';
+import { defineAnimation, Avatar, AvatarProvider, useAgentAvatar, type AvatarHandle } from 'gb-avatars';
 
+const hop = defineAnimation({ name: 'tiny-hop', duration: .2, keyframes: [{ at: .5, lift: .3 }] });
 const events: string[] = [];
 function Fixture() {
   const agent = useAgentAvatar({ initialState: 'waking' });
@@ -11,7 +12,7 @@ function Fixture() {
   const [count, setCount] = useState(0);
   useEffect(() => {
     Object.assign(window, {
-      events, setCount, setLookAt, resize: () => setSize(150), avatar: ref,
+      events, hop, setCount, setLookAt, resize: () => setSize(150), avatar: ref,
       firstMotion: ref.current!.getMotion(), firstSVG: document.querySelector('svg')
     });
   }, []);
@@ -20,6 +21,7 @@ function Fixture() {
   return <AvatarProvider config={{ motion: { defaultZoom: 0.75 } }}>
     <Avatar ref={ref} {...agent.avatarProps} idPrefix="test" lookAt={lookAt} size={size} seed="alice"
       color={size === 120 ? 'red' : 'blue'} autoBlink={false} aria-label="Test avatar"
+      pokeOnClick={lookAt ? hop : 'spin'}
       onAnimationStart={type => events.push('start ' + type)}
       onAnimationEnd={type => events.push('end ' + type)} />
     <output>{agent.state}</output>

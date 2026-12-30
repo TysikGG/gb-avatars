@@ -1,3 +1,4 @@
+export { defineAnimation, type AnimationKeyframe, type AnimationEasing, type AnimationOptions, type CustomAnimation } from './animations/define.js';
 export {
   registerAnimation,
   getAnimation,
@@ -94,6 +95,7 @@ export type {
   Expression,
   PokeType,
   AnimationDefinition,
+  AnimationInput,
   AnimationResult,
   EyeLayout,
   CustomShapeOptions,

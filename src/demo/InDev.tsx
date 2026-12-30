@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { registerAnimation, type AvatarHandle } from '../core';
+import { defineAnimation, type AvatarHandle } from '../core';
 import { experiments, evaluateExperiment, type Experiment } from './experiments';
 
 const track = 'studio-experiment';
@@ -25,17 +25,18 @@ export function useExperiments(ref: RefObject<AvatarHandle | null>, enabled: boo
   function random() {
     play((index + 1 + Math.floor(Math.random() * (experiments.length - 1))) % experiments.length);
   }
+  const animation = defineAnimation({ name: track, duration: item.duration / speed,
+    evaluate: p => evaluateExperiment(item, p, strength) });
   function onEnd(type: string) {
     if (type !== track || !enabled) return;
     if (playback === 'Shuffle') random();
-    else if (playback === 'Loop') ref.current?.poke(track);
+    else if (playback === 'Loop') ref.current?.poke(animation);
     else setEnded(true);
   }
   const start = () => {
     if (!enabled || !ref.current) return;
-    registerAnimation(track, { duration: item.duration / speed, evaluate: p => evaluateExperiment(item, p, strength) });
     ref.current.getMotion()?.cancelPokes?.();
-    ref.current.poke(track);
+    ref.current.poke(animation);
   };
   const lastTake = useRef(-1);
   useEffect(() => {
