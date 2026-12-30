@@ -3,7 +3,7 @@
  * Implements a 2nd-order damped harmonic oscillator with sub-stepping for stability.
  */
 
-import { getEngineConfig } from '../config';
+import { getEngineConfig } from '../config.js';
 
 export interface SpringState {
   x: number; // Current value
@@ -64,8 +64,7 @@ export function advanceSpringSubStepped(
 export const BASE_FRAME_TIME = 1 / 60;
 export const BASE_RETENTION = 0.86;
 
-export function computeBlend(dt: number, retention?: number): number {
-  const cfg = getEngineConfig()?.physics;
+export function computeBlend(dt: number, retention?: number, cfg = getEngineConfig().physics): number {
   const decay = retention ?? cfg?.decayBase ?? BASE_RETENTION;
   const refDt = cfg?.referenceDt ?? BASE_FRAME_TIME;
   return 1 - Math.pow(decay, dt / refDt);

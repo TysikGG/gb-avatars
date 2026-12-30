@@ -5,3 +5,4 @@ lib
 *.local
 .vite
 .npmrc
+test-results/

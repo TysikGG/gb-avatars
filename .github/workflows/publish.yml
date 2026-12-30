@@ -12,18 +12,19 @@ concurrency:
 
 jobs:
   publish:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: read
       id-token: write
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7.0.1
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7.2.0
         with:
-          node-version: 20
+          node-version: 24
           registry-url: 'https://registry.npmjs.org'
 
       - name: Install dependencies
@@ -35,18 +36,24 @@ jobs:
       - name: Build library (ESM, CJS, Types)
         run: npm run build:lib
 
-      - name: Publish to npm if version bumped
-        run: |
-          CURRENT_VERSION=$(node -p "require('./package.json').version")
-          NPM_VERSION=$(npm view gb-avatars version 2>/dev/null || echo "none")
-          echo "Local version: $CURRENT_VERSION"
-          echo "npm registry version: $NPM_VERSION"
+      - name: Verify the packed library and README examples
+        run: npm run test:package && npm run test:docs
 
-          if [ "$CURRENT_VERSION" != "$NPM_VERSION" ]; then
-            echo "Publishing version $CURRENT_VERSION to npm..."
-            npm publish --access public
-          else
-            echo "Version $CURRENT_VERSION is already published on npm. Skipping publish."
-          fi
+      - run: npm run test:visual
+      - name: Save visual regression images
+        if: failure()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: visual-regression
+          path: test-results/visual
+          if-no-files-found: ignore
+
+      - name: Check published versions
+        id: registry
+        run: node scripts/check-release.mjs >> "$GITHUB_OUTPUT"
+
+      - name: Publish a new stable version
+        if: steps.registry.outputs.publish == 'true'
+        run: npm publish --access public
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

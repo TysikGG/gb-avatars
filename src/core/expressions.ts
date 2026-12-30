@@ -1,7 +1,7 @@
 import type { Expression, PokeType } from './types.js';
 
 /**
- * 9 Standard facial expressions
+ * Built-in facial expressions
  */
 export const EXPRESSIONS: Expression[] = [
   'neutral',
@@ -12,7 +12,7 @@ export const EXPRESSIONS: Expression[] = [
   'sleepy',
   'squinted',
   'calm',
-  'confused'
+  'confused', 'angry', 'suspicious', 'shy', 'scared', 'curious'
 ];
 
 /**
@@ -21,7 +21,6 @@ export const EXPRESSIONS: Expression[] = [
 export const EXPRESSION_ALIASES: Record<string, Expression> = {
   strange: 'inspecting',
   inspect: 'inspecting',
-  angry: 'neutral',
   idle: 'neutral',
   smile: 'happy',
   sleep: 'sleepy',

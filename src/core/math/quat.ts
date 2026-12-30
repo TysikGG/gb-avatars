@@ -3,7 +3,7 @@
  * Quaternions are represented in scalar-first format: [w, x, y, z]
  */
 
-import { Vec3, vec3 } from './vec';
+import { Vec3, vec3 } from './vec.js';
 
 export type Quat = [number, number, number, number];
 

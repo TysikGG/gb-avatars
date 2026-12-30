@@ -9,13 +9,21 @@
  * - Rasterizer: Analytical 3D Vector to SVG Serialization Engine
  */
 
-export { renderSvgString, registerCustomShape } from './rasterizer/svg-renderer';
-export { createMotion } from './motion/motion';
-export { canonicalShape } from './geometry/shapes-table';
-export { createAppearance } from './geometry/palette';
-export { computeGaze } from './physics/gaze';
-export { registerAnimation, getRegisteredAnimations } from './animations/registry';
-export { OFFICIAL_SHAPES as officialShapes } from './shapes';
+import { installCatalog } from './shapes.js';
+import { renderSvgString as renderFrame } from './rasterizer/svg-renderer.js';
+
+export const renderSvgString: typeof renderFrame = (...args) => {
+  installCatalog();
+  return renderFrame(...args);
+};
+
+export { registerCustomShape } from './rasterizer/svg-renderer.js';
+export { createMotion } from './motion/motion.js';
+export { canonicalShape } from './geometry/shapes-table.js';
+export { createAppearance } from './geometry/palette.js';
+export { computeGaze } from './physics/gaze.js';
+export { registerAnimation, getRegisteredAnimations } from './animations/registry.js';
+export { OFFICIAL_SHAPES as officialShapes } from './shapes.js';
 export {
   getEngineConfig,
   updateEngineConfig,
@@ -25,4 +33,4 @@ export {
   DEFAULT_ENGINE_CONFIG,
   type EngineConfig,
   type DeepPartial
-} from './config';
+} from './config.js';

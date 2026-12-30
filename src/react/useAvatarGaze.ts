@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useCallback, RefObject } from 'react';
-import { computeGaze } from '../core/engine';
+import { computeGaze } from '../core/engine.js';
+import { watchPointer } from './scheduler.js';
 
 export interface UseAvatarGazeOptions {
   enabled?: boolean;
@@ -73,7 +74,8 @@ export function useAvatarGaze(
       updateGaze(null);
     };
 
-    const target: Window | HTMLElement | null = global ? window : targetRef.current;
+    if (global) return watchPointer(event => event ? onPointerMove(event) : onPointerLeave());
+    const target = targetRef.current;
     if (target) {
       target.addEventListener('pointermove', onPointerMove as EventListener, { passive: true });
       target.addEventListener('pointerleave', onPointerLeave as EventListener);

@@ -10,70 +10,19 @@
  * - Cutout (transparent eye holes) & spot (painted eyes) SVG mask generation
  */
 
-import type { Appearance } from "../types";
-import { canonicalShape, SHAPE_EYE_LAYOUTS } from "../geometry/shapes-table";
-import { createAppearance } from "../geometry/palette";
-import { computeGaze } from "../physics/gaze";
-import { registerCustomShape as registerExtrusionShape } from "../mesh/extrusion";
-import { getPokeDuration, computePokesOffset } from "../physics/pokes";
-import { registerAnimation, getRegisteredAnimations } from "../animations/registry";
+import { sparklePath, STAR6_PATH } from '../geometry/paths.js';
+import type { Appearance } from "../types.js";
+import { canonicalShape, configuredEyeLayout, SHAPE_EYE_LAYOUTS } from "../geometry/shapes-table.js";
+import { createAppearance } from "../geometry/palette.js";
+import { computeGaze } from "../physics/gaze.js";
+import { RUNTIME_EXPRESSION_EYES } from "../geometry/expressions.js";
+import { getEngineConfig, DEFAULT_ENGINE_CONFIG } from "../config.js";
 var zt = [`blob`, `cloud`, `square`, `sparkle`, `clover`, `heart`, `flower`, `teardrop`, `tablet`, `wedge`, `house`, `star`, `hex`];
-var zn = (e) => ({ x: e, v: 0, t: e });
-var Bn = (e, t, n, r) => {
-  e.v += (-2 * n * t * e.v - t * t * (e.x - e.t)) * r, e.x += e.v * r, (!Number.isFinite(e.x) || !Number.isFinite(e.v)) && (e.x = e.t, e.v = 0);
-};
-var Vn = 1 / 120;
-var Hn = (e) => Math.max(1, Math.ceil(e / Vn));
 var F = (e, t, n) => Math.min(n, Math.max(t, e));
 var Un = (e) => e < 0.5 ? 4 * e * e * e : 1 - (-2 * e + 2) ** 3 / 2;
 var I = (e) => 1 - (1 - e) ** 3;
 var Wn = (e) => 1 + 2.70158 * (e - 1) ** 3 + 1.70158 * (e - 1) ** 2;
 var Gn = (e) => e * e * (3 - 2 * e);
-var Kn = [0.42, 0, 0.58, 1];
-var qn = [0.4, 0.06, 0.18, 1];
-var Jn = 0.28;
-var Yn = 0.35;
-var Xn = 0.26;
-var Zn = 4.25 / 60;
-var Qn = 2 / 60;
-var $n = 1.06;
-function er(e, t, n) {
-  let r = 1 - e;
-  return 3 * r * r * e * t + 3 * r * e * e * n + e * e * e;
-}
-function tr(e, t, n) {
-  let r = 1 - e;
-  return 3 * r * r * t + 6 * r * e * (n - t) + 3 * e * e * (1 - n);
-}
-function nr(e, t) {
-  let [n, r, i, a] = t, o = e;
-  for (let t2 = 0; t2 < 8; t2++) {
-    let t3 = er(o, n, i) - e, r2 = tr(o, n, i);
-    if (Math.abs(t3) < 1e-6 || Math.abs(r2) < 1e-6) break;
-    o = Math.min(1, Math.max(0, o - t3 / r2));
-  }
-  return er(o, r, a);
-}
-function rr(e) {
-  let t = Math.min(1, Math.max(0, e));
-  return t * t * (3 - 2 * t);
-}
-function ir(e, t) {
-  let n = Math.min(0.28, (e ? Qn : Zn) / Math.max(t, 0.05)), r = (1 - n) * 0.42;
-  return { u1: r, u2: r + n };
-}
-function ar(e) {
-  let t = Math.min(1, Math.max(0, e));
-  if (t < 0.7) {
-    let e2 = t / 0.7;
-    return (1 - (1 - e2) * (1 - e2)) * $n;
-  }
-  return $n + -0.06000000000000005 * rr((t - 0.7) / 0.3);
-}
-function or(e, { u1: t, u2: n }) {
-  return e < t ? rr(e / t) : e <= n ? 1 : 1 - rr((e - n) / Math.max(1e-6, 1 - n));
-}
-var sr = Math.PI / 180;
 function cr(e, t) {
   return [e[0] * t[0] - e[1] * t[1] - e[2] * t[2] - e[3] * t[3], e[0] * t[1] + e[1] * t[0] + e[2] * t[3] - e[3] * t[2], e[0] * t[2] - e[1] * t[3] + e[2] * t[0] + e[3] * t[1], e[0] * t[3] + e[1] * t[2] - e[2] * t[1] + e[3] * t[0]];
 }
@@ -92,20 +41,13 @@ function fr(e) {
   let [t, n, r, i] = e;
   return [1 - 2 * (r * r + i * i), 2 * (n * r - t * i), 2 * (n * i + t * r), 2 * (n * r + t * i), 1 - 2 * (n * n + i * i), 2 * (r * i - t * n), 2 * (n * i - t * r), 2 * (r * i + t * n), 1 - 2 * (n * n + r * r)];
 }
-function pr(e, t, n) {
-  return cr(lr([0, 0, 1], n), cr(lr([0, 1, 0], t), lr([1, 0, 0], e)));
-}
 function mr(e) {
   let t = e[0], n = e[3], r = e[5], i = e[4], a = e[6], o = e[7], s2 = e[8], c = Math.max(-1, Math.min(1, -a)), l = Math.asin(c);
   return Math.abs(c) > 0.999999 ? [Math.atan2(-r, i), l, 0] : [Math.atan2(o, s2), l, Math.atan2(n, t)];
 }
-function hr(e) {
-  return mr(fr(e));
-}
 function L(e, t) {
   return [e[0] * t[0] + e[1] * t[1] + e[2] * t[2], e[3] * t[0] + e[4] * t[1] + e[5] * t[2], e[6] * t[0] + e[7] * t[1] + e[8] * t[2]];
 }
-var gr = 0.1305;
 var _r = [{ A: [0.01722, 0.45638, 0.88962], B: [0.186, 0.20949, 0.95996], N: [0.82924, 0.4906, -0.26773] }, { A: [0.48863, 0.67924, 0.54762], B: [0.65674, 0.43195, 0.61815], N: [0.60389, 0.18972, -0.77416] }];
 function vr(e) {
   let t = Math.hypot(e[0], e[1], e[2]) || 1;
@@ -131,7 +73,6 @@ var xr = (() => {
   let e = fr(br);
   return _r.map(({ A: t, B: n, N: r }) => ({ A: L(e, t), B: L(e, n), N: L(e, r) }));
 })();
-var Sr = [br[0], -br[1], -br[2], -br[3]];
 var Cr = (() => {
   let e = ({ A: e2, B: t2 }) => {
     let n2 = vr([e2[0] + t2[0], e2[1] + t2[1], e2[2] + t2[2]]), r = t2[0] * n2[0] + t2[1] * n2[1] + t2[2] * n2[2], i = vr([t2[0] - r * n2[0], t2[1] - r * n2[1], t2[2] - r * n2[2]]);
@@ -142,328 +83,6 @@ var Cr = (() => {
   if (t == null || n == null) throw Error(`Motion Lab defines exactly two eye capsules`);
   return [e(t), e(n)];
 })();
-var wr = `sphere.cloud.square.sparkle.clover.heartChubby.starFlower.teardrop.tablet.wedge.house.star6.pebble.bean.egg.squircle.capsule.cylinder.hex.gem.crystal.shield.dome.arch.leaf.pumpkin`.split(`.`);
-var Tr = /* @__PURE__ */ new Set([`pumpkin`]);
-var Er = [`neutral`, `happy`, `surprised`, `sad`, `sleepy`, `squinted`, `calm`, `inspecting`, `confused`];
-var Dr = 0.26;
-var Or = 18;
-var kr = /* @__PURE__ */ new Map([[`thinking`, `sad`], [`strange`, `inspecting`], [`angry`, `neutral`], [`inspect`, `inspecting`], [`squint`, `squinted`], [`idle`, `neutral`], [`smile`, `happy`], [`sleep`, `sleepy`]]);
-var Ar = /* @__PURE__ */ new Set([`sad`, `happy`, `confused`, `squinted`, `sleepy`]);
-function jr(e, t) {
-  return [e[t * 6], e[t * 6 + 1]];
-}
-function Mr(e, t, n) {
-  let r = n ? 4 : 2;
-  return [e[t * 6] + e[t * 6 + r], e[t * 6 + 1] + e[t * 6 + r + 1]];
-}
-function Nr(e) {
-  let t = [], n = (e2, n2, r, i, a) => {
-    for (let o = a; o < 11; o++) {
-      let a2 = o / 10, s2 = 1 - a2, c = s2 * s2 * s2, l = 3 * s2 * s2 * a2, u = 3 * s2 * a2 * a2, d = a2 * a2 * a2;
-      t.push([c * e2[0] + l * n2[0] + u * r[0] + d * i[0], c * e2[1] + l * n2[1] + u * r[1] + d * i[1]]);
-    }
-  };
-  return n(jr(e, 0), Mr(e, 0, true), Mr(e, 1, false), jr(e, 1), 0), n(jr(e, 1), Mr(e, 1, true), Mr(e, 2, false), jr(e, 2), 1), t;
-}
-function Pr({ p0: e, p1: t, p2: n, isArc: r }) {
-  let [i, a] = e, [o, s2] = t, [c, l] = n, u = Array(Or).fill(0), d = (e2, t2) => {
-    u[e2 * 6] = t2[0], u[e2 * 6 + 1] = t2[1];
-  }, f2 = (e2, t2) => {
-    u[e2 * 6 + 2] = t2[0] - u[e2 * 6], u[e2 * 6 + 3] = t2[1] - u[e2 * 6 + 1];
-  }, p = (e2, t2) => {
-    u[e2 * 6 + 4] = t2[0] - u[e2 * 6], u[e2 * 6 + 5] = t2[1] - u[e2 * 6 + 1];
-  };
-  if (r) {
-    let e2 = 2 * (i * (s2 - l) + o * (l - a) + c * (a - s2));
-    if (Math.abs(e2) > 1e-9) {
-      let t3 = i * i + a * a, n2 = o * o + s2 * s2, r2 = c * c + l * l, m2 = (t3 * (s2 - l) + n2 * (l - a) + r2 * (a - s2)) / e2, h2 = (t3 * (c - o) + n2 * (i - c) + r2 * (o - i)) / e2, g2 = Math.hypot(i - m2, a - h2), _ = Math.atan2(a - h2, i - m2), v = Math.atan2(l - h2, c - m2), y = Math.atan2(s2 - h2, o - m2), b = Math.PI * 2, x = (v - _ + b) % b, S = (y - _ + b) % b <= x ? x : x - b, C = (e3) => [m2 + g2 * Math.cos(e3), h2 + g2 * Math.sin(e3)], w = (e3) => [-Math.sin(e3), Math.cos(e3)], T = S / 2, E2 = 4 / 3 * Math.tan(T / 4) * g2, D = [_, _ + T, _ + S];
-      for (let e3 = 0; e3 < 3; e3++) {
-        let t4 = C(D[e3]), n3 = w(D[e3]);
-        d(e3, t4), e3 > 0 && f2(e3, [t4[0] - E2 * n3[0], t4[1] - E2 * n3[1]]), e3 < 2 && p(e3, [t4[0] + E2 * n3[0], t4[1] + E2 * n3[1]]);
-      }
-      return u;
-    }
-    let t2 = [(i + c) / 2, (a + l) / 2];
-    return d(0, [i, a]), d(1, t2), d(2, [c, l]), p(0, [i + (t2[0] - i) / 3, a + (t2[1] - a) / 3]), f2(1, [t2[0] - (t2[0] - i) / 3, t2[1] - (t2[1] - a) / 3]), p(1, [t2[0] + (c - t2[0]) / 3, t2[1] + (l - t2[1]) / 3]), f2(2, [c - (c - t2[0]) / 3, l - (l - t2[1]) / 3]), u;
-  }
-  let m = [(i + o) / 2, (a + s2) / 2], h = [(o + c) / 2, (s2 + l) / 2], g = [(m[0] + h[0]) / 2, (m[1] + h[1]) / 2];
-  return d(0, [i, a]), d(1, g), d(2, [c, l]), p(0, [i + 2 / 3 * (m[0] - i), a + 2 / 3 * (m[1] - a)]), f2(1, [g[0] + 2 / 3 * (m[0] - g[0]), g[1] + 2 / 3 * (m[1] - g[1])]), p(1, [g[0] + 2 / 3 * (h[0] - g[0]), g[1] + 2 / 3 * (h[1] - g[1])]), f2(2, [c + 2 / 3 * (h[0] - c), l + 2 / 3 * (h[1] - l)]), u;
-}
-function Fr(e, t, n, r, i) {
-  let a = Pr(r);
-  return { off: e, tilt: t, wid: n, lidY: 1, oval: i, ovalMix: 0, pts: Nr(a), path: a, fillRing: null };
-}
-function Ir(e, t, n, r, i) {
-  let a = Math.max(0, (t - e) / 2), o = n * Math.PI / 180, s2 = Math.sin(o) * a, c = Math.cos(o) * a;
-  return Fr(r, i, e / 2, { p0: [-s2, -c], p1: [0, 0], p2: [s2, c], isArc: false }, [0, 0]);
-}
-function Lr(e, t, n, r) {
-  return Ir(e, t, n, [r, 0], 0);
-}
-function Rr(e, t, n) {
-  let r = { p0: [-e, 0], p1: [0, 0], p2: [e, 0], isArc: false };
-  return Fr([n, 0], 0, t, r, [e, t]);
-}
-function zr(e) {
-  return [e, e];
-}
-var Br = { neutral: zr(Lr(Dr, 0.57, 0, 0)), happy: zr(Fr([0.03, 0.03], 0, gr, { p0: [0.16, -0.04], p1: [0, 0.12], p2: [-0.16, -0.04], isArc: true }, [0, 0])), surprised: zr(Lr(0.42, 0.86, 0, 0.03)), inspecting: [Lr(0.54, 0.54, 0, 0.04), Lr(0.36, 0.36, 0, 0.04)], sad: zr(Lr(Dr, 0.5, -28, -0.05)), sleepy: zr(Fr([0.01, 0], 0, Dr / 2, { p0: [-0.11, 0.025], p1: [0, -0.05], p2: [0.11, 0.025], isArc: false }, [0, 0])), squinted: zr(Lr(Dr, 0.5, 90, 0.01)), calm: zr(Rr(0.296, 0.247, 0.05)), confused: zr(Fr([-0.1, 0], 0, gr, { p0: [0.01, 0.16], p1: [-0.17, 0], p2: [0.01, -0.16], isArc: false }, [0, 0])) };
-function Vr(e) {
-  return Er.some((t) => t === e);
-}
-function Hr(e) {
-  let t = e.trim().toLowerCase(), n = kr.get(t) ?? t;
-  return Vr(n) ? n : `neutral`;
-}
-function Ur(e) {
-  return Ar.has(e);
-}
-function Wr(e) {
-  return !Ur(e) && !Br[e].some(Kr);
-}
-function R(e, t) {
-  return [t(e[0], 0), t(e[1], 1)];
-}
-function Gr(e) {
-  return { ...e, ovalMix: 0 };
-}
-function Kr(e) {
-  return e.oval[0] > 1e-4 && e.oval[1] > 1e-4;
-}
-function qr(e) {
-  if (Kr(e) || e.pts.length < 3) return false;
-  let t = e.pts[0], n = e.pts[e.pts.length - 1], r = n[0] - t[0], i = n[1] - t[1], a = r * r + i * i;
-  if (a < 1e-8) return false;
-  let o = 0;
-  for (let n2 of e.pts) {
-    let e2 = ((n2[0] - t[0]) * r + (n2[1] - t[1]) * i) / a, s2 = t[0] + e2 * r, c = t[1] + e2 * i, l = Math.hypot(n2[0] - s2, n2[1] - c);
-    l > o && (o = l);
-  }
-  return o > Math.max(0.012, e.wid * 0.2);
-}
-var Jr = 0.03;
-var Yr = 0.42;
-var Xr = 20;
-function Zr(e, t, n) {
-  return e + (t - e) * n;
-}
-function Qr(e, t, n) {
-  return [Zr(e[0], t[0], n), Zr(e[1], t[1], n)];
-}
-function $r(e, t, n) {
-  if (e.length === 0) return [0, 0];
-  if (e.length === 1 || n <= 1) return e[0];
-  let r = t / (n - 1) * (e.length - 1), i = Math.min(Math.floor(r), e.length - 2);
-  return Qr(e[i], e[i + 1], r - i);
-}
-function ei(e, t, n) {
-  let r = { off: Qr(e.off, t.off, n), tilt: Zr(e.tilt, t.tilt, n), wid: Zr(e.wid, t.wid, n), lidY: Zr(e.lidY, t.lidY, n), oval: Qr(e.oval, t.oval, n), ovalMix: 0, fillRing: null };
-  if (e.path && t.path && e.path.length === t.path.length) {
-    let i2 = t.path, a2 = e.path.map((e2, t2) => Zr(e2, i2[t2], n));
-    return { ...r, path: a2, pts: Nr(a2) };
-  }
-  let i = Math.max(e.pts.length, t.pts.length, 2), a = [];
-  for (let r2 = 0; r2 < i; r2++) a.push(Qr($r(e.pts, r2, i), $r(t.pts, r2, i), n));
-  return { ...r, path: null, pts: a };
-}
-function ti(e) {
-  if (Kr(e)) {
-    let [t2, n2] = e.oval;
-    return { cx: e.off[0], cy: e.off[1], ang: t2 >= n2 ? Math.PI / 2 : 0, halfLen: Math.max(t2, n2), halfW: Math.min(t2, n2) };
-  }
-  let t = e.wid;
-  if (e.pts.length < 2) return { cx: e.off[0], cy: e.off[1], ang: e.tilt, halfLen: t, halfW: t };
-  let n = e.pts[0], r = e.pts[e.pts.length - 1];
-  return { cx: e.off[0] + (n[0] + r[0]) / 2, cy: e.off[1] + (n[1] + r[1]) / 2, ang: Math.atan2(r[0] - n[0], r[1] - n[1]) + e.tilt, halfLen: Math.hypot(r[0] - n[0], r[1] - n[1]) / 2 + t, halfW: t };
-}
-function ni(e, t) {
-  let n = t.ang - e.ang;
-  for (; n > Math.PI / 2; ) n -= Math.PI;
-  for (; n < -Math.PI / 2; ) n += Math.PI;
-  return n;
-}
-function ri(e, t, n) {
-  let r = Math.max(0, e - t), i = Math.max(0, Math.min(1, n)), a = [];
-  for (let n2 = 0; n2 < 48; n2++) {
-    let o = n2 / 48 * Math.PI * 2, s2 = Math.cos(o), c = Math.sin(o), l = t * s2, u = e * c, d = t / Math.max(Math.abs(s2), 1e-6), f2;
-    if (d * Math.abs(c) <= r + 1e-6 && Number.isFinite(d)) f2 = d;
-    else {
-      let e2 = (c >= 0 ? 1 : -1) * r * c, n3 = Math.max(0, e2 * e2 - r * r + t * t);
-      f2 = e2 + Math.sqrt(n3);
-    }
-    let p = f2 * s2, m = f2 * c;
-    a.push([p + (l - p) * i, m + (u - m) * i]);
-  }
-  return a;
-}
-function ii(e, t, n, r) {
-  return Ir(Math.max(e, 1e-4), Math.max(t, e), 0, r, n);
-}
-function ai(e, t, n) {
-  if (n <= 1e-4) return Gr(e);
-  if (n >= 0.995) return Gr(t);
-  let r = ti(e), i = ti(t), a = ni(r, i), o = Kr(t), s2 = o ? 1 - (1 - n) ** 3 : n * n * n, c = r.ang + a * n, l = Math.max(r.halfLen + (i.halfLen - r.halfLen) * n, 1e-4), u = Math.max(r.halfW + (i.halfW - r.halfW) * n, 1e-4), d = +!!Kr(e), f2 = d + (+!!o - d) * s2, p = ii(2 * u, 2 * l, c, [r.cx + (i.cx - r.cx) * n, r.cy + (i.cy - r.cy) * n]), m = f2 > 1e-4;
-  return { ...p, oval: m ? [u, l] : p.oval, ovalMix: m ? f2 : 0, fillRing: ri(l, u, f2) };
-}
-function oi(e, t, n) {
-  if (n >= 0.9999) return Gr(t);
-  let r = ti(e), i = ti(t), a = r.ang + ni(r, i) * n, o = Math.max(1e-4, r.halfW + (i.halfW - r.halfW) * n), s2 = Math.max(0, r.halfLen - r.halfW) * (1 - n) + Math.max(0, i.halfLen - i.halfW) * n, c = [r.cx + (i.cx - r.cx) * n, r.cy + (i.cy - r.cy) * n];
-  return Ir(2 * o, 2 * (s2 + o), a * 180 / Math.PI, c, 0);
-}
-function si(e) {
-  let t = Kr(e);
-  if (!(e.wid > 0) && !t) return null;
-  let n = e.lidY, r = e.tilt * (180 / Math.PI);
-  if (t) return { width: 2 * e.oval[0], height: 2 * e.oval[1] * n, tilt: r, cx: e.off[0], cy: e.off[1] };
-  if (e.pts.length < 2) return null;
-  let i = e.pts[0], a = e.pts[e.pts.length - 1], o = a[0] - i[0], s2 = a[1] - i[1], c = Math.hypot(o, s2), l = 2 * e.wid;
-  return { width: l, height: (c + l) * n, tilt: 180 / Math.PI * Math.atan2(o, s2) + r, cx: e.off[0] + (i[0] + a[0]) / 2, cy: e.off[1] + (i[1] + a[1]) / 2 * n };
-}
-function ci(e) {
-  let t = si(e);
-  if (t == null) return { w: Dr, h: 0.57, cx: e.off[0], cy: e.off[1] };
-  let n = t.tilt * Math.PI / 180, r = Math.abs(Math.cos(n)), i = Math.abs(Math.sin(n));
-  return { w: t.width * r + t.height * i, h: t.width * i + t.height * r, cx: t.cx, cy: t.cy };
-}
-function li(e, t, n, r) {
-  return t >= e ? ii(e, t, 0, [n, r]) : ii(t, e, Math.PI / 2, [n, r]);
-}
-function ui(e, t) {
-  if (t <= 0) return e;
-  let n = Math.min(1, t), r = ci(e), i = Math.max(r.w, 1e-4), a = Math.max(r.h, i);
-  return li(i, a + (i * Yr - a) * n, r.cx, r.cy);
-}
-function di(e) {
-  return { ...e, wid: 0, oval: [0, 0] };
-}
-function fi(e) {
-  let t, n;
-  if (Kr(e)) t = -e.oval[1], n = e.oval[1];
-  else {
-    let r = 1e9, i = -1e9;
-    for (let t2 of e.pts) t2[1] < r && (r = t2[1]), t2[1] > i && (i = t2[1]);
-    t = r - e.wid, n = i + e.wid;
-  }
-  return t + 0.4 * (n - t);
-}
-function pi(e) {
-  if (e.pts.length < 2) return e;
-  let t = e.pts[0], n = e.pts[e.pts.length - 1], r = n[0] - t[0], i = n[1] - t[1];
-  if (Math.abs(i) < Math.abs(r)) return e;
-  let a = Math.atan2(r, i);
-  if (Math.abs(a) < 1e-5) return e;
-  let o = Math.cos(a), s2 = Math.sin(a);
-  return { ...e, tilt: e.tilt + a, pts: e.pts.map((e2) => [e2[0] * o - e2[1] * s2, e2[0] * s2 + e2[1] * o]) };
-}
-function mi(e, t) {
-  if (t === 0) return e;
-  let n = pi(e), r = Math.max(Jr, 1 - t), i = fi(n) * (1 - r), a = Math.cos(-n.tilt), o = Math.sin(-n.tilt);
-  return { ...n, off: [n.off[0] - o * i, n.off[1] + a * i], lidY: n.lidY * r };
-}
-function hi(e, t, n, r) {
-  if (t < 1e-3) return e;
-  let i = n.isFollowingTurn ? Math.min(1, Math.max(-1, r / Xr)) : n.bias, [a, o] = Br.inspecting, s2 = Math.max(1e-4, a.wid), c = Math.max(1e-4, o.wid), l = (1 + i) / 2, u = (e2, n2) => {
-    let r2 = 1 + (n2 - 1) * t;
-    return { ...Gr(e2), wid: e2.wid * r2, pts: e2.pts.map((e3) => [e3[0] * r2, e3[1] * r2]) };
-  };
-  return [u(e[0], (c / s2) ** +l), u(e[1], (s2 / c) ** +l)];
-}
-function gi(e) {
-  return +(e === `inspecting`);
-}
-function _i(e, t, n) {
-  return !(e.some(qr) || t.some(qr)) && (e.some(Kr) || t.some(Kr)) ? `oval` : n ? `spine` : `stadium`;
-}
-function vi(e) {
-  return nr(Math.min(Math.max(e.t / e.dur, 0), 1), qn);
-}
-function yi() {
-  let e = `neutral`, t = R(Br.neutral, Gr), n = 0, r = null, i = () => {
-    if (r == null) return t;
-    if (r.kind === `blink`) return r.from;
-    if (r.kind === `morph`) {
-      let e3 = Math.max(0, Math.min(1, vi(r))), { from: t2, to: n3, path: i3 } = r;
-      return i3 === `oval` ? R(t2, (t3, r2) => ai(t3, n3[r2], e3)) : i3 === `spine` ? R(t2, (t3, r2) => ei(t3, n3[r2], e3)) : R(t2, (t3, r2) => oi(t3, n3[r2], e3));
-    }
-    let e2 = Math.min(r.t / r.dur, 1), { u1: n2, u2: i2 } = ir(false, r.dur);
-    if (e2 < n2) return R(r.from, (t2) => mi(t2, rr(e2 / n2)));
-    if (e2 <= i2) return R(r.to, di);
-    let a2 = ar((e2 - i2) / Math.max(1e-6, 1 - i2));
-    return R(r.to, (e3) => mi(e3, 1 - a2));
-  }, a = () => {
-    if (r == null) return n;
-    if (r.kind === `blink`) return r.fromInspect;
-    let e2 = r.fromInspect, t2 = gi(r.toName);
-    if (r.kind === `morph`) return e2 + (t2 - e2) * vi(r);
-    let i2 = Math.min(r.t / r.dur, 1), { u1: a2, u2: o2 } = ir(false, r.dur);
-    return i2 <= a2 ? e2 : i2 < o2 ? 0 : t2;
-  }, o = (t2) => {
-    let n2 = R(i(), Gr), o2 = Br[t2];
-    r = { kind: `morph`, path: _i(n2, o2, n2.some(qr) || o2.some(qr) || e === `sleepy` || t2 === `sleepy`), fromInspect: a(), toName: t2, from: n2, to: o2, t: 0, dur: Jn, isHeld: false }, e = t2;
-  }, s2 = (t2) => {
-    r = { kind: `lidMorph`, fromInspect: a(), toName: t2, from: R(i(), Gr), to: Br[t2], t: 0, dur: Yn, isHeld: false }, e = t2;
-  }, c = () => {
-    (r == null || r.isHeld) && (r = { kind: `blink`, fromInspect: n, toName: e, from: R(t, Gr), to: Br[e], t: 0, dur: Xn, isHeld: false });
-  }, l = (t2) => {
-    (t2.name !== e || r != null && r.toName !== t2.name) && (t2.isThroughBlink && !Ur(t2.name) && !Ur(e) ? s2(t2.name) : o(t2.name));
-  }, u = (e2, i2) => {
-    i2 >= e2.dur ? (t = R(e2.to, Gr), n = gi(e2.toName), r = null) : r = i2 < 0 ? null : { ...e2, t: i2 };
-  }, d = (e2) => {
-    r != null && (r = { ...r, isHeld: e2 });
-  };
-  return { get name() {
-    return e;
-  }, get isMorphing() {
-    return r != null && r.kind !== `blink` && !r.isHeld;
-  }, eyes: i, inspectWeight: a, blinkAmount() {
-    if (r?.kind !== `blink` || r.isHeld) return null;
-    let e2 = Math.min(r.t / r.dur, 1);
-    return Math.min(1, Math.max(0, or(e2, ir(true, r.dur))));
-  }, morph: o, lidMorph: s2, blink: c, play: l, step(e2) {
-    r != null && !r.isHeld && u(r, r.t + e2);
-  }, release() {
-    d(false);
-  }, seek(i2, a2) {
-    e = `neutral`, t = R(Br.neutral, Gr), n = 0, r = null;
-    let o2 = 0, s3 = (e2) => {
-      r != null && u(r, e2 - o2);
-    };
-    for (let e2 of i2) {
-      if (e2.t > a2 + 1e-9) break;
-      s3(e2.t), l(e2), o2 = e2.t;
-    }
-    s3(a2), d(true);
-  } };
-}
-var xi = 0.9;
-var Si = 0.4;
-var Ci = 0.62;
-var wi = 0.3;
-var Ti = 0.5;
-var Ei = 16;
-function Di({ poke: e, turns: t }) {
-  return getPokeDuration(e, t);
-}
-function Oi(e) {
-  let res = computePokesOffset(e);
-  return { pitch: res.pitch, yaw: res.yaw, lift: res.lift, squash: res.squash };
-}
-function ki(e, t, n) {
-  return e <= t || e >= n ? 0 : Math.sin(Math.PI * (e - t) / (n - t)) ** 2;
-}
-var Ai = 1 / 60;
-var ji = 0.55;
-var Mi = { heartChubby: 0.6, wedge: 0.55 };
-var Ni = 2;
-function Pi(e) {
-  return 1 - 0.86 ** (e / Ai);
-}
-function Fi(e, t, n) {
-  let r = e !== `sphere`, i = Mi[e] ?? 1;
-  return { rx: -(r ? 19 : 14) * i * n, ry: (r ? 26 : 18) * i * t, px: (r ? 0.07 : 0.03) * t, py: (r ? 0.055 : 0.024) * n };
-}
-var Li = { thinking: `dots`, orbit: `orbit`, radar: `radar`, progress: `progress`, spawning: `gather`, dictating: `wave`, sending: `send`, receiving: `receive`, uploading: `dock`, bouncing: `ball`, writing: `pencil`, alerting: `bang`, "powering-down": `standby` };
-var Ri = Math.PI;
 var Xi = 0.6;
 var Hi = { progress: 2.5, spawning: 2 };
 function Gi(e) { return Hi[e] ?? 2.5; }
@@ -491,25 +110,27 @@ var Va = 0.57;
 var Ha = 0.64;
 var Ua = 0.04;
 var Wa = 0.12;
-var Ga = 11;
 var Ka = 18;
-var qa = 48;
-var Ja = 10;
-var Ya = 64;
 var Xa = { on: false, oval: false, width: 0, height: 0, tilt: 0, cx: 0, cy: 0 };
 var Za = SHAPE_EYE_LAYOUTS;
-function Qa(e, t) {
-  let n = Za[e], r = n.width / Ba, i = n.height / Va, a = n.gap / Ha;
-  return t.every((e2) => ho(e2) && !(e2.fillRing != null && e2.fillRing.length > 0)) ? eo(no(t[0]), no(t[1]), n, r, i, a) : { loops: ro(t, r, a, i, 0, n.shiftY), shiftY: 0 };
+function Qa(e, t, layout, eyes) {
+  const height = eyes.baseEyeHeight / DEFAULT_ENGINE_CONFIG.eyes.baseEyeHeight;
+  const points = Math.max(8, Math.min(256, Math.round(eyes.eyeLoopPoints)));
+  const n = layout ?? configuredEyeLayout(e, eyes);
+  const r = n.width / Ba, i = n.height / Va, a = n.gap / Ha;
+  return t.every((e2) => ho(e2) && !(e2.fillRing != null && e2.fillRing.length > 0)) ? eo(no(t[0]), no(t[1]), n, r, i, a, height, points) : { loops: ro(t, r, a, i, 0, n.shiftY, height, points), shiftY: 0 };
 }
-function $a(e) {
-  return ro(e, 1, 1, 1, Ua, Wa);
+function $a(e, eyes, layout) {
+  const base = DEFAULT_ENGINE_CONFIG.eyes;
+  return ro(e, eyes.baseEyeWidth / base.baseEyeWidth, (layout?.gap ?? eyes.baseEyeGap) / base.baseEyeGap,
+    1, Ua, Wa + (layout?.shiftY ?? eyes.eyeShiftY), eyes.baseEyeHeight / base.baseEyeHeight,
+    Math.min(256, Math.max(8, Math.round(eyes.eyeLoopPoints))));
 }
-function eo(e, t, n, r, i, a) {
-  let o = z(e.width * r), s2 = z(e.height * r), c = z(t.width * r), l = z(t.height * r), u = Math.max(0, z(Math.min(o, s2))), d = Math.max(0, z(Math.max(o, s2))), f2 = Math.max(0, z(Math.min(c, l))), p = Math.max(0, z(Math.max(c, l))), m = Math.max(0, z((Ha + (e.on ? z(e.cx) : 0) + (t.on ? z(t.cx) : 0)) * a, Ha * a)), h = Math.max(0.05, Math.min(1.8, m));
-  return { loops: [to(-1, u, d, -z(z(e.tilt) + (o >= s2 ? 0 : 90)), h), to(1, f2, p, z(z(t.tilt) + (c >= l ? 0 : 90)), h)], shiftY: z(n.shiftY + (z(e.cy) + z(t.cy)) / 2 * i, n.shiftY) };
+function eo(e, t, n, r, i, a, height, points) {
+  let o = z(e.width * r), s2 = z(e.height * r * height), c = z(t.width * r), l = z(t.height * r * height), u = Math.max(0, z(Math.min(o, s2))), d = Math.max(0, z(Math.max(o, s2))), f2 = Math.max(0, z(Math.min(c, l))), p = Math.max(0, z(Math.max(c, l))), m = Math.max(0, z((Ha + (e.on ? z(e.cx) : 0) + (t.on ? z(t.cx) : 0)) * a, Ha * a)), h = Math.max(0.05, Math.min(1.8, m));
+  return { loops: [to(-1, u, d, -z(z(e.tilt) + (o >= s2 ? 0 : 90)), h, points), to(1, f2, p, z(z(t.tilt) + (c >= l ? 0 : 90)), h, points)], shiftY: z(n.shiftY + (z(e.cy) + z(t.cy)) / 2 * i, n.shiftY) };
 }
-function to(e, t, n, r, i) {
+function to(e, t, n, r, i, Ya) {
   let a = Math.max(0.01, Math.min(1, t)) / 2, o = Math.max(0.02, Math.min(1.8, Math.max(n, t))) / 2, s2 = -r * Math.PI / 180, c = Math.cos(s2), l = Math.sin(s2);
   return Array.from({ length: Ya }, (t2, n2) => {
     let r2 = 2 * Math.PI * n2 / Ya, s3 = e * o * Math.cos(r2), u = a * Math.sin(r2);
@@ -526,14 +147,15 @@ function no(e) {
   let a = i[0], o = i[i.length - 1], s2 = o[0] - a[0], c = o[1] - a[1], l = Math.hypot(s2, c), u = 2 * e.wid;
   return { on: true, oval: false, width: u, height: (l + u) * n, tilt: 180 / Math.PI * Math.atan2(s2, c) + r, cx: e.off[0] + (a[0] + o[0]) / 2, cy: e.off[1] + (a[1] + o[1]) / 2 * n };
 }
-function ro(e, t, n, r, i, a) {
+function ro(e, t, n, r, i, a, height = 1, points = 64) {
+  const qa = Math.round(points * .75);
   let o = [], s2 = Math.sin(i), c = -Math.sin(a);
   return e.forEach((e2, i2) => {
     let a2 = ho(e2);
     if (!(e2.wid > 0) && !a2 || !a2 && e2.pts.length < 2) return;
     let l = i2 === 0 ? -1 : 1, u = e2.lidY || 1, d = Math.cos(e2.tilt || 0), f2 = Math.sin(e2.tilt || 0), p = l * ((Ha / 2 + z(e2.off[0])) * n) + s2, m = c + z(e2.off[1]) * r, h = (e3, n2) => {
       let r2 = e3 * d - n2 * f2, i3 = e3 * f2 + n2 * d;
-      return { x: p + l * r2 * t, y: m + i3 * t * u };
+      return { x: p + l * r2 * t, y: m + i3 * t * u * height };
     };
     if (e2.fillRing != null && e2.fillRing.length >= 3) {
       let t2 = z(e2.off[0]), n2 = z(e2.off[1]);
@@ -549,18 +171,18 @@ function ro(e, t, n, r, i, a) {
       o.push(t2);
       return;
     }
-    let g = e2.wid * t, _ = e2.path != null && e2.path.length === Ka ? ao(e2.path, h, g) : io(e2.pts.map((e3) => h(e3[0], e3[1])), g);
+    let g = e2.wid * t, _ = e2.path != null && e2.path.length === Ka ? ao(e2.path, h, g, points) : io(e2.pts.map((e3) => h(e3[0], e3[1])), g, points);
     _.length > 0 && o.push(_);
   }), o;
 }
-function io(e, t) {
+function io(e, t, points) {
   let n = [];
   for (let t2 of e) {
     let e2 = n.at(-1);
     (e2 == null || Math.hypot(t2.x - e2.x, t2.y - e2.y) > 1e-6) && n.push(t2);
   }
   if (n.length === 0 || t <= 0) return [];
-  let r = co(n, t);
+  let r = co(n, t, points);
   if (r != null) return r;
   let i = n.length;
   if (i < 2) return [];
@@ -569,19 +191,20 @@ function io(e, t) {
     let t2 = n[Math.max(0, e2 - 1)], r2 = n[Math.min(i - 1, e2 + 1)], s2 = Math.hypot(r2.x - t2.x, r2.y - t2.y) || 1, c = -(r2.y - t2.y) / s2, l = (r2.x - t2.x) / s2;
     e2 > 0 && c * a[e2 - 1] + l * o[e2 - 1] < 0 && (c = -c, l = -l), a.push(c), o.push(l);
   }
-  return oo(n, a, o, t, mo(n[1].x - n[0].x, n[1].y - n[0].y), mo(n[i - 1].x - n[i - 2].x, n[i - 1].y - n[i - 2].y));
+  return oo(points, n, a, o, t, mo(n[1].x - n[0].x, n[1].y - n[0].y), mo(n[i - 1].x - n[i - 2].x, n[i - 1].y - n[i - 2].y));
 }
-function ao(e, t, n) {
+function ao(e, t, n, points) {
+  const steps = Math.max(2, Math.round(10 * points / 64));
   if (n <= 0) return [];
   let r = [];
   for (let n2 = 0; n2 < 2; n2++) {
     let i2 = lo(e, n2), a2 = uo(e, n2, 4), o2 = uo(e, n2 + 1, 2), s3 = lo(e, n2 + 1);
-    for (let e2 = n2 === 0 ? 0 : 1; e2 < Ga; e2++) {
-      let n3 = e2 / 10, c2 = fo(i2, a2, o2, s3, n3), l2 = po(i2, a2, o2, s3, n3), u2 = t(c2[0], c2[1]), d2 = t(c2[0] + l2[0], c2[1] + l2[1]);
+    for (let e2 = n2 === 0 ? 0 : 1; e2 <= steps; e2++) {
+      let n3 = e2 / steps, c2 = fo(i2, a2, o2, s3, n3), l2 = po(i2, a2, o2, s3, n3), u2 = t(c2[0], c2[1]), d2 = t(c2[0] + l2[0], c2[1] + l2[1]);
       r.push({ x: u2.x, y: u2.y, tx: d2.x - u2.x, ty: d2.y - u2.y });
     }
   }
-  let i = co(r, n);
+  let i = co(r, n, points);
   if (i != null) return i;
   let a = r.length, o = [], s2 = [];
   for (let e2 = 0; e2 < a; e2++) {
@@ -589,13 +212,14 @@ function ao(e, t, n) {
     e2 > 0 && n2 * o[e2 - 1] + i2 * s2[e2 - 1] < 0 && (n2 = -n2, i2 = -i2), o.push(n2), s2.push(i2);
   }
   let c = r[0], l = r[a - 1], u = Math.hypot(c.tx, c.ty) || 1, d = Math.hypot(l.tx, l.ty) || 1;
-  return oo(r, o, s2, n, { x: c.tx / u, y: c.ty / u }, { x: l.tx / d, y: l.ty / d });
+  return oo(points, r, o, s2, n, { x: c.tx / u, y: c.ty / u }, { x: l.tx / d, y: l.ty / d });
 }
-function oo(e, t, n, r, i, a) {
+function oo(points, e, t, n, r, i, a) {
+  const steps = Math.max(2, Math.round(10 * points / 64));
   let o = e.length, s2 = e.map((e2, i2) => ({ x: e2.x + t[i2] * r, y: e2.y + n[i2] * r })), c = e.map((e2, i2) => ({ x: e2.x - t[i2] * r, y: e2.y - n[i2] * r })), l = { x: e[0].x - i.x * r, y: e[0].y - i.y * r }, u = { x: e[o - 1].x + a.x * r, y: e[o - 1].y + a.y * r };
-  return [...s2, ...so(e[o - 1], s2[o - 1], u, r), ...[...c].reverse(), ...so(e[0], c[0], l, r)];
+  return [...s2, ...so(steps, e[o - 1], s2[o - 1], u, r), ...[...c].reverse(), ...so(steps, e[0], c[0], l, r)];
 }
-function so(e, t, n, r) {
+function so(Ja, e, t, n, r) {
   let i = [], a = Math.atan2(t.y - e.y, t.x - e.x), o = Math.atan2(n.y - e.y, n.x - e.x) - a;
   for (; o > Math.PI; ) o -= 2 * Math.PI;
   for (; o < -Math.PI; ) o += 2 * Math.PI;
@@ -606,7 +230,8 @@ function so(e, t, n, r) {
   }
   return i;
 }
-function co(e, t) {
+function co(e, t, points) {
+  const qa = Math.round(points * .75);
   let n = 0, r = 0;
   for (let t2 of e) n += t2.x, r += t2.y;
   n /= e.length, r /= e.length;
@@ -730,7 +355,7 @@ function Oo(e, t) {
 function ko(e) {
   return Math.hypot(e[0], e[1], e[2]);
 }
-var Ao = [{ x: 0.934475052698969, y: 0.004363180216799212 }, { x: 0.948891570423846, y: 0.039714756021395174 }, { x: 0.9608728659762679, y: 0.07607039935952659 }, { x: 0.9703302557200477, y: 0.11326502451357987 }, { x: 0.977189539605176, y: 0.15112675873557632 }, { x: 0.9813908922405818, y: 0.18947802927479046 }, { x: 0.9828887074578869, y: 0.2281365499571005 }, { x: 0.9816519990958227, y: 0.2669163757988432 }, { x: 0.9776625497902636, y: 0.30562830330137525 }, { x: 0.9709166586711733, y: 0.3440810419322467 }, { x: 0.9614266573440594, y: 0.3820827122339433 }, { x: 0.949221424670692, y: 0.41944230284893746 }, { x: 0.9343467338379507, y: 0.45597122804302315 }, { x: 0.9168643128164508, y: 0.49148439126889626 }, { x: 0.8968538338085426, y: 0.5258027955519334 }, { x: 0.8744135590875667, y: 0.5587560766363049 }, { x: 0.8496605481016927, y: 0.5901852347689388 }, { x: 0.8227287687893752, y: 0.6199442885313702 }, { x: 0.7937617531488526, y: 0.6478973166280976 }, { x: 0.762905919754175, y: 0.6739136951531549 }, { x: 0.7303134746505421, y: 0.6978700569784003 }, { x: 0.6961411032024281, y: 0.7196491755310737 }, { x: 0.6605596057818293, y: 0.7391502303914683 }, { x: 0.6237513457393834, y: 0.7562897143525837 }, { x: 0.5859073404691287, y: 0.7710015652906158 }, { x: 0.5472248974285161, y: 0.7832374824769789 }, { x: 0.507904865265839, y: 0.7929662862613107 }, { x: 0.4681494646643414, y: 0.8001734773422571 }, { x: 0.4281602030115182, y: 0.8048604074486263 }, { x: 0.38813613170852307, y: 0.8070434681543606 }, { x: 0.34827256966973696, y: 0.8067537475134688 }, { x: 0.3087597745583025, y: 0.8040363403785654 }, { x: 0.26978201344672026, y: 0.7989504065912386 }, { x: 0.23151662960878241, y: 0.7915694823366872 }, { x: 0.19413194481287305, y: 0.7819778247879767 }, { x: 0.1577852845947917, y: 0.7702630818507747 }, { x: 0.12262733079593371, y: 0.7565354795442158 }, { x: 0.08880015313138229, y: 0.7409422361214794 }, { x: 0.05642586889159421, y: 0.7236017950683938 }, { x: 0.02561647598492663, y: 0.704659966051552 }, { x: -0.0036037810305528913, y: 0.6895105233164277 }, { x: -0.03317542334906984, y: 0.7095400285365243 }, { x: -0.06438496917371282, y: 0.7280864309789705 }, { x: -0.0971349646590295, y: 0.7450166000084965 }, { x: -0.13130575647382275, y: 0.7601465770772312 }, { x: -0.16677330012669841, y: 0.7733777436363767 }, { x: -0.20339569964825052, y: 0.7845796245158417 }, { x: -0.24101725346433553, y: 0.7936313321637897 }, { x: -0.27947704857143557, y: 0.8004456020397803 }, { x: -0.3186049196302664, y: 0.8049436403918587 }, { x: -0.35822225014656567, y: 0.8070572252942809 }, { x: -0.398143514039767, y: 0.8067313311007664 }, { x: -0.438177182680152, y: 0.8039242993502419 }, { x: -0.478126841210925, y: 0.7986084072202804 }, { x: -0.5177925726656645, y: 0.7907706714017452 }, { x: -0.5569723963185897, y: 0.7804134068929688 }, { x: -0.5954640748960385, y: 0.7675550146764192 }, { x: -0.6330671972405764, y: 0.7522306880298593 }, { x: -0.6695855487964426, y: 0.734492987733704 }, { x: -0.7048299443180804, y: 0.714412410733904 }, { x: -0.7386209319309059, y: 0.6920772477931056 }, { x: -0.7707921245520308, y: 0.6675935661866239 }, { x: -0.8011924150225685, y: 0.641083697347949 }, { x: -0.8296683466506882, y: 0.612669941116809 }, { x: -0.8560711521836232, y: 0.5824818706921402 }, { x: -0.8802586099360401, y: 0.550657644865542 }, { x: -0.9021016261853626, y: 0.5173474030319016 }, { x: -0.921488351217944, y: 0.48271361643050537 }, { x: -0.9383250626073236, y: 0.44692900756649523 }, { x: -0.9525363976829352, y: 0.4101742582574272 }, { x: -0.9640652637601566, y: 0.37263580242597466 }, { x: -0.9728702117174652, y: 0.3345029815392968 }, { x: -0.9789264673905609, y: 0.2959671170672982 }, { x: -0.9822255348467005, y: 0.25722000690078245 }, { x: -0.982774894246464, y: 0.21845258628445002 }, { x: -0.9805967489497907, y: 0.17985349925722946 }, { x: -0.9757258679433654, y: 0.1416078138454962 }, { x: -0.9682107746348935, y: 0.1038965717106635 }, { x: -0.9581143826889033, y: 0.06689596974801386 }, { x: -0.9455146116784895, y: 0.03077634172969411 }, { x: -0.9305051553319804, y: -0.004299067407576291 }, { x: -0.9131952327192244, y: -0.038175545674491246 }, { x: -0.8937019647378253, y: -0.07070785611844921 }, { x: -0.8721591451869681, y: -0.10176130887451734 }, { x: -0.8487362913086253, y: -0.1312168064224554 }, { x: -0.8236207468105732, y: -0.15897343836917888 }, { x: -0.7970979502287641, y: -0.18497038865757742 }, { x: -0.7710541733734617, y: -0.2096139557882936 }, { x: -0.7461193861529073, y: -0.23320814197562353 }, { x: -0.7221519248227056, y: -0.2558870618710858 }, { x: -0.6990265515010246, y: -0.27776911859221876 }, { x: -0.6766318459161248, y: -0.29895980890191903 }, { x: -0.6548676461286994, y: -0.31955389248594185 }, { x: -0.6336431338424889, y: -0.3396372581810514 }, { x: -0.6128753135059731, y: -0.359288557412959 }, { x: -0.5924873537443393, y: -0.3785803988633805 }, { x: -0.5724075923763201, y: -0.3975806113171165 }, { x: -0.5525683653066091, y: -0.4163531831687479 }, { x: -0.5329051623123328, y: -0.43495923867716463 }, { x: -0.5133556323648999, y: -0.45345775659418885 }, { x: -0.49385881021048816, y: -0.47190633957419137 }, { x: -0.4743544952965227, y: -0.4903620705111528 }, { x: -0.4547822689301765, y: -0.5088820023697915 }, { x: -0.43508096787875605, y: -0.5275240823754965 }, { x: -0.41518776564532156, y: -0.5463477370262614 }, { x: -0.39503744073179237, y: -0.565414738403984 }, { x: -0.37456138068841166, y: -0.584789881188713 }, { x: -0.3536868090571391, y: -0.6045421927475639 }, { x: -0.33233545822868515, y: -0.6247456276706727 }, { x: -0.31042247776931897, y: -0.6454805113116225 }, { x: -0.28785488995869934, y: -0.6668347728530055 }, { x: -0.26452992996104363, y: -0.6889057008744045 }, { x: -0.24032737271767535, y: -0.7117848186103969 }, { x: -0.21465925160321186, y: -0.7340046463187382 }, { x: -0.18703495679704094, y: -0.7534714425430167 }, { x: -0.15772553428835867, y: -0.7700652053068575 }, { x: -0.1270070450444056, y: -0.7836711911119708 }, { x: -0.0951684130469074, y: -0.7942311382405959 }, { x: -0.062495032850901626, y: -0.8016579582061256 }, { x: -0.02928242470209217, y: -0.8059763869703366 }, { x: 0.00418250025635626, y: -0.8071603933705995 }, { x: 0.03761179305139532, y: -0.8051997052887491 }, { x: 0.07071763099568142, y: -0.8001090083866196 }, { x: 0.10320959245128111, y: -0.7918885098432591 }, { x: 0.134798677354145, y: -0.7805799374564395 }, { x: 0.16519657722647352, y: -0.7662371932046725 }, { x: 0.1941137081486192, y: -0.748919054724023 }, { x: 0.22126182274327255, y: -0.7287044591356419 }, { x: 0.24646172395988103, y: -0.705992917688509 }, { x: 0.27042811605651085, y: -0.6833113574191189 }, { x: 0.2935522498121435, y: -0.6614269249128338 }, { x: 0.31594558408750634, y: -0.6402340573221494 }, { x: 0.33770831010282365, y: -0.6196380408622824 }, { x: 0.3589311734375708, y: -0.5995528607013482 }, { x: 0.3796973337781967, y: -0.579900027393222 }, { x: 0.40008347985475634, y: -0.5606067493570983 }, { x: 0.4201613352275292, y: -0.5416052696177914 }, { x: 0.4399985323371352, y: -0.5228315569692281 }, { x: 0.4596595725296922, y: -0.504224454308306 }, { x: 0.47920690986264164, y: -0.4857251046289992 }, { x: 0.4987013585100146, y: -0.46727574968264535 }, { x: 0.5182031792984406, y: -0.44881937116377135 }, { x: 0.5377727619439542, y: -0.4302988919363394 }, { x: 0.5574712942997964, y: -0.41165639717445024 }, { x: 0.5773615598171413, y: -0.39283243400856016 }, { x: 0.5975088031531646, y: -0.3737652763272414 }, { x: 0.6179815681468954, y: -0.3543900575947271 }, { x: 0.6388526754619042, y: -0.3346378544777047 }, { x: 0.6602003073706015, y: -0.3144346462096216 }, { x: 0.6821093031111911, y: -0.2937001458611249 }, { x: 0.7046726622334125, y: -0.2723464324690267 }, { x: 0.7279930725720649, y: -0.25027624068777876 }, { x: 0.752199978996238, y: -0.22738555814564856 }, { x: 0.7774207173704459, y: -0.20355017023582161 }, { x: 0.8037647094696927, y: -0.17862206250636986 }, { x: 0.8300422031017065, y: -0.15219910918500412 }, { x: 0.8547554784773178, y: -0.1240094996536292 }, { x: 0.8777124848745345, y: -0.09414272665900433 }, { x: 0.8987592287763329, y: -0.06270816362882596 }, { x: 0.9177264967761565, y: -0.029827205842901418 }];
+var Ao = [{ x: 0.934475, y: 0.004363 }, { x: 0.948892, y: 0.039715 }, { x: 0.960873, y: 0.07607 }, { x: 0.97033, y: 0.113265 }, { x: 0.97719, y: 0.151127 }, { x: 0.981391, y: 0.189478 }, { x: 0.982889, y: 0.228137 }, { x: 0.981652, y: 0.266916 }, { x: 0.977663, y: 0.305628 }, { x: 0.970917, y: 0.344081 }, { x: 0.961427, y: 0.382083 }, { x: 0.949221, y: 0.419442 }, { x: 0.934347, y: 0.455971 }, { x: 0.916864, y: 0.491484 }, { x: 0.896854, y: 0.525803 }, { x: 0.874414, y: 0.558756 }, { x: 0.849661, y: 0.590185 }, { x: 0.822729, y: 0.619944 }, { x: 0.793762, y: 0.647897 }, { x: 0.762906, y: 0.673914 }, { x: 0.730313, y: 0.69787 }, { x: 0.696141, y: 0.719649 }, { x: 0.66056, y: 0.73915 }, { x: 0.623751, y: 0.75629 }, { x: 0.585907, y: 0.771002 }, { x: 0.547225, y: 0.783237 }, { x: 0.507905, y: 0.792966 }, { x: 0.468149, y: 0.800173 }, { x: 0.42816, y: 0.80486 }, { x: 0.388136, y: 0.807043 }, { x: 0.348273, y: 0.806754 }, { x: 0.30876, y: 0.804036 }, { x: 0.269782, y: 0.79895 }, { x: 0.231517, y: 0.791569 }, { x: 0.194132, y: 0.781978 }, { x: 0.157785, y: 0.770263 }, { x: 0.122627, y: 0.756535 }, { x: 0.0888, y: 0.740942 }, { x: 0.056426, y: 0.723602 }, { x: 0.025616, y: 0.70466 }, { x: -0.003604, y: 0.689511 }, { x: -0.033175, y: 0.70954 }, { x: -0.064385, y: 0.728086 }, { x: -0.097135, y: 0.745017 }, { x: -0.131306, y: 0.760147 }, { x: -0.166773, y: 0.773378 }, { x: -0.203396, y: 0.78458 }, { x: -0.241017, y: 0.793631 }, { x: -0.279477, y: 0.800446 }, { x: -0.318605, y: 0.804944 }, { x: -0.358222, y: 0.807057 }, { x: -0.398144, y: 0.806731 }, { x: -0.438177, y: 0.803924 }, { x: -0.478127, y: 0.798608 }, { x: -0.517793, y: 0.790771 }, { x: -0.556972, y: 0.780413 }, { x: -0.595464, y: 0.767555 }, { x: -0.633067, y: 0.752231 }, { x: -0.669586, y: 0.734493 }, { x: -0.70483, y: 0.714412 }, { x: -0.738621, y: 0.692077 }, { x: -0.770792, y: 0.667594 }, { x: -0.801192, y: 0.641084 }, { x: -0.829668, y: 0.61267 }, { x: -0.856071, y: 0.582482 }, { x: -0.880259, y: 0.550658 }, { x: -0.902102, y: 0.517347 }, { x: -0.921488, y: 0.482714 }, { x: -0.938325, y: 0.446929 }, { x: -0.952536, y: 0.410174 }, { x: -0.964065, y: 0.372636 }, { x: -0.97287, y: 0.334503 }, { x: -0.978926, y: 0.295967 }, { x: -0.982226, y: 0.25722 }, { x: -0.982775, y: 0.218453 }, { x: -0.980597, y: 0.179853 }, { x: -0.975726, y: 0.141608 }, { x: -0.968211, y: 0.103897 }, { x: -0.958114, y: 0.066896 }, { x: -0.945515, y: 0.030776 }, { x: -0.930505, y: -0.004299 }, { x: -0.913195, y: -0.038176 }, { x: -0.893702, y: -0.070708 }, { x: -0.872159, y: -0.101761 }, { x: -0.848736, y: -0.131217 }, { x: -0.823621, y: -0.158973 }, { x: -0.797098, y: -0.18497 }, { x: -0.771054, y: -0.209614 }, { x: -0.746119, y: -0.233208 }, { x: -0.722152, y: -0.255887 }, { x: -0.699027, y: -0.277769 }, { x: -0.676632, y: -0.29896 }, { x: -0.654868, y: -0.319554 }, { x: -0.633643, y: -0.339637 }, { x: -0.612875, y: -0.359289 }, { x: -0.592487, y: -0.37858 }, { x: -0.572408, y: -0.397581 }, { x: -0.552568, y: -0.416353 }, { x: -0.532905, y: -0.434959 }, { x: -0.513356, y: -0.453458 }, { x: -0.493859, y: -0.471906 }, { x: -0.474354, y: -0.490362 }, { x: -0.454782, y: -0.508882 }, { x: -0.435081, y: -0.527524 }, { x: -0.415188, y: -0.546348 }, { x: -0.395037, y: -0.565415 }, { x: -0.374561, y: -0.58479 }, { x: -0.353687, y: -0.604542 }, { x: -0.332335, y: -0.624746 }, { x: -0.310422, y: -0.645481 }, { x: -0.287855, y: -0.666835 }, { x: -0.26453, y: -0.688906 }, { x: -0.240327, y: -0.711785 }, { x: -0.214659, y: -0.734005 }, { x: -0.187035, y: -0.753471 }, { x: -0.157726, y: -0.770065 }, { x: -0.127007, y: -0.783671 }, { x: -0.095168, y: -0.794231 }, { x: -0.062495, y: -0.801658 }, { x: -0.029282, y: -0.805976 }, { x: 0.004183, y: -0.80716 }, { x: 0.037612, y: -0.8052 }, { x: 0.070718, y: -0.800109 }, { x: 0.10321, y: -0.791889 }, { x: 0.134799, y: -0.78058 }, { x: 0.165197, y: -0.766237 }, { x: 0.194114, y: -0.748919 }, { x: 0.221262, y: -0.728704 }, { x: 0.246462, y: -0.705993 }, { x: 0.270428, y: -0.683311 }, { x: 0.293552, y: -0.661427 }, { x: 0.315946, y: -0.640234 }, { x: 0.337708, y: -0.619638 }, { x: 0.358931, y: -0.599553 }, { x: 0.379697, y: -0.5799 }, { x: 0.400083, y: -0.560607 }, { x: 0.420161, y: -0.541605 }, { x: 0.439999, y: -0.522832 }, { x: 0.45966, y: -0.504224 }, { x: 0.479207, y: -0.485725 }, { x: 0.498701, y: -0.467276 }, { x: 0.518203, y: -0.448819 }, { x: 0.537773, y: -0.430299 }, { x: 0.557471, y: -0.411656 }, { x: 0.577362, y: -0.392832 }, { x: 0.597509, y: -0.373765 }, { x: 0.617982, y: -0.35439 }, { x: 0.638853, y: -0.334638 }, { x: 0.6602, y: -0.314435 }, { x: 0.682109, y: -0.2937 }, { x: 0.704673, y: -0.272346 }, { x: 0.727993, y: -0.250276 }, { x: 0.7522, y: -0.227386 }, { x: 0.777421, y: -0.20355 }, { x: 0.803765, y: -0.178622 }, { x: 0.830042, y: -0.152199 }, { x: 0.854755, y: -0.124009 }, { x: 0.877712, y: -0.094143 }, { x: 0.898759, y: -0.062708 }, { x: 0.917726, y: -0.029827 }];
 var V = Math.PI * 2;
 var H = (e) => Math.round(e * 100) / 100;
 var jo = (e, t, n) => e < t ? t : e > n ? n : e;
@@ -828,9 +453,6 @@ var Ko = (e, t, n, r) => {
 };
 var qo = (e, t) => Fo([[B - e, B - e], [B + e, B - e], [B + e, B + e], [B - e, B + e]], t);
 var Jo = (e, t, n, r) => Fo([[B - e, B + t], [B + e, B + t], [B + e, B - t + n], [B, B - t], [B - e, B - t + n]], r);
-var Yo = `M79.4511 11.5693C94.8767 -3.85636 119.887 -3.85622 135.312 11.5693C150.738 26.995 150.738 52.0049 135.312 67.4306L129.302 73.4404L129.303 73.4414L83.7724 118.972C81.8111 120.933 79.4309 122.22 76.9199 122.833C76.463 122.944 76.0018 123.034 75.538 123.101C74.1477 123.301 72.734 123.301 71.3437 123.101C70.8802 123.034 70.4194 122.944 69.9628 122.833C69.8486 122.805 69.7347 122.776 69.621 122.745C69.3938 122.684 69.1679 122.616 68.9433 122.544C67.4837 122.073 66.0831 121.367 64.8017 120.426C64.6047 120.281 64.4108 120.13 64.2197 119.975C63.837 119.662 63.466 119.328 63.1093 118.972L11.5693 67.4306C-3.85643 52.0049 -3.85642 26.995 11.5693 11.5693C26.995 -3.85643 52.0049 -3.85643 67.4306 11.5693L73.4404 17.579L79.4511 11.5693Z`;
-var Xo = `M58.9438 9.25323C63.2492 -3.08441 80.6974 -3.08441 85.0027 9.25322L91.7612 28.6207C94.0136 35.0751 100.652 38.9078 107.368 37.6311L127.52 33.8004C140.357 31.3602 149.081 46.4708 140.549 56.3681L127.156 71.9049C122.692 77.0827 122.692 84.748 127.156 89.9258L140.549 105.463C149.081 115.36 140.357 130.471 127.52 128.03L107.368 124.2C100.652 122.923 94.0136 126.756 91.7612 133.21L85.0027 152.577C80.6974 164.915 63.2492 164.915 58.9438 152.577L52.1853 133.21C49.933 126.756 43.2946 122.923 36.5788 124.2L16.4268 128.03C3.58942 130.471 -5.1347 115.36 3.39733 105.463L16.7908 89.9258C21.2543 84.748 21.2543 77.0827 16.7908 71.9049L3.39734 56.3681C-5.13469 46.4708 3.58941 31.3602 16.4268 33.8004L36.5787 37.6311C43.2946 38.9078 49.933 35.0751 52.1853 28.6207L58.9438 9.25323Z`;
-var Zo = `M93.9365 0.100586C98.4439 -0.387322 102.691 0.897134 106.341 4.03418C111.502 8.47087 114.842 16.0545 116.636 25.2725C118.36 34.1341 118.716 44.8177 117.701 56.4346L117.707 56.4375L117.706 56.4443C122.25 58.5638 126.519 60.8171 130.449 63.168C130.485 63.1891 130.52 63.2103 130.556 63.2314C131.25 63.6478 131.934 64.067 132.607 64.4893C132.68 64.5349 132.753 64.5813 132.825 64.627C133.074 64.7838 133.322 64.941 133.567 65.0986C133.692 65.1787 133.816 65.2596 133.94 65.3398C134.138 65.4676 134.335 65.5954 134.53 65.7236C134.653 65.8039 134.775 65.8844 134.896 65.9648C135.112 66.1073 135.325 66.2506 135.538 66.3936C135.625 66.4522 135.713 66.5106 135.8 66.5693C138.866 68.645 141.667 70.7792 144.163 72.9502C149.754 77.8126 153.981 83.0002 156.136 88.2578C156.159 88.3133 156.181 88.3693 156.203 88.4248C156.268 88.5868 156.332 88.749 156.393 88.9111C156.435 89.0226 156.475 89.1346 156.516 89.2461C156.541 89.3175 156.566 89.3895 156.591 89.4609C157.443 91.8917 157.839 94.3199 157.696 96.7109C157.522 99.7997 156.469 102.655 154.613 105.192C154.236 105.709 153.826 106.208 153.388 106.692C153.365 106.717 153.343 106.742 153.32 106.767C153.171 106.93 153.019 107.091 152.863 107.25C152.844 107.27 152.824 107.29 152.804 107.311C152.3 107.822 151.762 108.316 151.191 108.79C151.168 108.81 151.144 108.83 151.12 108.85C150.952 108.988 150.781 109.125 150.607 109.261C150.558 109.299 150.509 109.337 150.46 109.375C150.282 109.512 150.101 109.648 149.917 109.781C149.903 109.792 149.888 109.801 149.874 109.812C149.255 110.26 148.605 110.689 147.926 111.1C147.795 111.179 147.662 111.256 147.528 111.334C147.41 111.403 147.292 111.473 147.173 111.541C146.915 111.687 146.653 111.832 146.388 111.974C146.316 112.012 146.243 112.047 146.171 112.085C145.978 112.186 145.783 112.287 145.586 112.386C145.459 112.449 145.331 112.511 145.203 112.573C145.048 112.649 144.891 112.723 144.733 112.797C144.614 112.853 144.494 112.909 144.373 112.964C144.198 113.044 144.021 113.122 143.843 113.2C143.722 113.253 143.6 113.306 143.478 113.358C143.288 113.439 143.096 113.519 142.903 113.598C142.836 113.625 142.769 113.655 142.701 113.683C142.662 113.698 142.622 113.712 142.583 113.728C142.371 113.812 142.156 113.895 141.94 113.978C141.847 114.013 141.753 114.051 141.658 114.086C140.71 114.441 139.731 114.771 138.725 115.078C138.613 115.112 138.502 115.145 138.39 115.179C138.257 115.218 138.123 115.26 137.989 115.299C137.911 115.322 137.831 115.343 137.752 115.365C137.61 115.406 137.467 115.446 137.324 115.485C137.095 115.549 136.863 115.611 136.63 115.672C136.52 115.701 136.41 115.73 136.3 115.759C136.064 115.819 135.827 115.879 135.588 115.938C135.451 115.971 135.314 116.004 135.177 116.037C134.975 116.085 134.772 116.131 134.568 116.178C134.312 116.236 134.054 116.294 133.795 116.35C133.535 116.406 133.274 116.461 133.011 116.515C132.85 116.547 132.688 116.578 132.525 116.61C132.333 116.648 132.14 116.686 131.946 116.723C131.689 116.771 131.43 116.818 131.17 116.864C131.075 116.881 130.979 116.898 130.884 116.914C130.595 116.964 130.304 117.012 130.012 117.06C129.932 117.073 129.851 117.085 129.771 117.098C129.484 117.143 129.196 117.188 128.906 117.23C128.818 117.243 128.729 117.256 128.641 117.269C127.33 117.457 125.983 117.62 124.601 117.755C124.468 117.768 124.336 117.782 124.203 117.794C123.92 117.82 123.636 117.845 123.351 117.869C123.24 117.878 123.13 117.888 123.02 117.897C122.701 117.923 122.381 117.948 122.059 117.971C121.967 117.977 121.874 117.984 121.782 117.99C121.463 118.012 121.143 118.033 120.82 118.053C120.73 118.058 120.639 118.063 120.549 118.068C119.546 118.126 118.527 118.171 117.492 118.202C117.322 118.207 117.151 118.213 116.979 118.218C116.785 118.223 116.59 118.225 116.395 118.229C116.147 118.235 115.899 118.24 115.65 118.244C115.415 118.248 115.178 118.25 114.94 118.252C114.688 118.254 114.435 118.256 114.181 118.257C114.008 118.257 113.835 118.257 113.662 118.257C113.32 118.256 112.976 118.255 112.631 118.252C112.503 118.251 112.375 118.25 112.247 118.248C111.858 118.243 111.466 118.237 111.073 118.229C110.984 118.227 110.894 118.226 110.804 118.224C107.734 118.154 104.558 117.977 101.289 117.69C96.3593 128.261 90.7082 137.338 84.7832 144.151C78.6204 151.238 71.9357 156.137 65.2471 157.399C60.5179 158.292 56.1975 157.281 52.5381 154.604C48.9431 151.975 46.1246 147.845 44.0479 142.691C40.0321 132.725 38.5457 118.333 40.043 101.281C40.0382 101.279 40.0331 101.277 40.0283 101.274C39.6986 101.121 39.3711 100.965 39.0449 100.811C38.8351 100.711 38.6254 100.612 38.417 100.512C38.0794 100.35 37.7438 100.186 37.4102 100.023C37.2392 99.9399 37.0684 99.8563 36.8984 99.7725C36.5886 99.6196 36.2801 99.4663 35.9736 99.3125C35.7564 99.2034 35.5398 99.0939 35.3242 98.9844C34.9817 98.8104 34.6409 98.636 34.3027 98.4609C34.2424 98.4297 34.1823 98.3975 34.1221 98.3662C19.2858 90.6566 8.70839 81.8767 3.56055 73.3232C3.50461 73.2303 3.44926 73.137 3.39453 73.0439C3.37308 73.0075 3.35134 72.971 3.33008 72.9346C3.19352 72.7003 3.06142 72.4652 2.93262 72.2305C2.19429 70.8865 1.58552 69.5375 1.11816 68.1895C1.10444 68.1499 1.09161 68.1099 1.07813 68.0703C1.04009 67.9586 1.00191 67.847 0.96582 67.7354C0.954674 67.7009 0.943578 67.6663 0.932617 67.6318C0.823298 67.2877 0.723275 66.9435 0.632813 66.5996C-0.103732 63.8123 -0.218301 61.0433 0.402344 58.3643C1.34437 54.2986 3.89972 50.7745 7.875 47.9023C7.90661 47.8794 7.93796 47.8559 7.96973 47.833C8.12646 47.7208 8.2852 47.6092 8.44629 47.499C8.57825 47.4084 8.71216 47.3194 8.84668 47.2305C8.87052 47.2148 8.89404 47.1983 8.91797 47.1826C10.608 46.0723 12.497 45.0908 14.5547 44.2324C14.6355 44.1986 14.7165 44.1643 14.7979 44.1309C14.8508 44.1092 14.9038 44.087 14.957 44.0654L15.25 43.9482C15.3501 43.9084 15.4509 43.8694 15.5518 43.8301C15.6093 43.8078 15.6668 43.7848 15.7246 43.7627C23.7646 40.6682 34.1765 39.3165 45.6846 39.4756C45.8574 39.4779 46.0307 39.4814 46.2041 39.4844C46.4305 39.4884 46.6576 39.4909 46.8848 39.4961C47.3568 39.5065 47.8313 39.5207 48.3076 39.5361C48.4142 39.5397 48.5212 39.5441 48.6279 39.5479C51.1795 39.6366 53.791 39.7967 56.4512 40.0293C63.6811 24.5137 72.1655 12.7934 80.627 6.1709C85.0025 2.74635 89.5085 0.57999 93.9365 0.100586Z`;
 var Qo = (e, t) => Lo([[B - e, B - e, t], [B + e, B - e, t], [B + e, B + e, t], [B - e, B + e, t]]);
 var $o = (e, t, n) => Po((r) => {
   let i = Math.cos(r), a = Math.sin(r);
@@ -938,7 +560,7 @@ var us = (e) => {
   }
   return { path: t, ring: as(n), top: H(r), bottom: H(i), spanAt: a, beltRadius: H(s2) };
 };
-var ds = { pebble: () => ts(108, 0.075, 1.1), bean: () => es(94, 112, 0.34, Math.PI), egg: () => Go(98, 113, 0.22), squircle: () => Ro(107, 107, 3.2), square: () => qo(107, 28), tablet: () => zo(114, 74), capsule: () => Bo(72, 113), cylinder: () => Vo(94, 110, 48), hex: () => Io(114, 6, 20, Math.PI / 6), gem: () => Ro(112, 113, 1.5), shield: () => Wo(98, 108, 30), dome: () => Ho(114, 82, 26), arch: () => Uo(76, 113, 42), cloud: () => Lo([[B - 62, B + 26, 56], [B + 62, B + 26, 54], [B, B + 34, 62], [B - 24, B - 30, 62], [B + 38, B - 26, 54]]), leaf: () => $o(88, 113, 1.5), clover: () => Qo(38, 58), house: () => Jo(100, 110, 78, 29), heart: () => Yo, sparkle: () => Zo, star6: () => Xo };
+var ds = Object.create(null);
 var fs = /* @__PURE__ */ new Map();
 function ps(e) {
   let t = fs.get(e);
@@ -951,45 +573,37 @@ var ms = (e) => ns(e);
 var hs = (e, t) => us(Ko(e, B - 114, B + 26, t));
 var gs = (e, t) => us(Io(130, 3, [t, e, e], -Math.PI / 2));
 var _s = Math.PI * 2;
-var vs = 0.36;
-var ys = 0.22;
 var bs = 4;
 var xs = 1e-12;
-var Ss = 64;
 var Cs = 33;
 var ws = 40;
-var Ts = 0.72;
 var Es = 16;
 var Ds = 160;
 var Os = 180;
 var ks = 64;
 var As = 1e-5;
-var js = { pebble: () => Rs(1.2167999999999999, `pebble`), bean: () => {
-  let e = ic(`bean`);
-  return { size: 1.17, silhouette: { kind: `solid`, samples: [], balls: e, isLoop: false, yawPeriod: null }, seat: Ws(`bean`, e) };
-}, egg: () => Rs(1.17, `egg`), squircle: () => ({ size: 1.17, silhouette: Is(Js(`squircle`, 0.28, 0.11)), seat: { kind: `front`, faceZ: 0.28 } }), tablet: () => {
-  let { x0: e, x1: t, y0: n, y1: r } = qs(`tablet`), i = (t - e) / 2 / B, a = (r - n) / 2 / B, o = Math.max(0, i - a);
-  return { size: 1.3922999999999999, silhouette: { kind: `solid`, samples: [], balls: nc(`tablet`, `x`), isLoop: false, yawPeriod: null }, seat: { kind: `wrapX`, wrapR: a, wrapX0: -i + 0.02, wrapX1: i - 0.02, radiusAtX: (e2) => {
-    let t2 = Math.abs(e2) - o;
-    return t2 <= 0 ? a : Math.sqrt(Math.max(0, a * a - t2 * t2));
-  } } };
-}, capsule: () => {
-  let e = nc(`capsule`, `y`), { y0: t, y1: n } = qs(`capsule`), r = -(n - B) / B, i = -(t - B) / B, { hx: a, hz: o } = rc(e);
-  return { size: 1.17, silhouette: { kind: `solid`, samples: [], balls: e, isLoop: false, yawPeriod: null }, seat: { kind: `wrap`, wrapR: Math.max(0.35, (a + o) * 0.5), wrapY0: r, wrapY1: i, eyeY: (r + i) * 0.5 } };
-}, cylinder: () => zs(`cylinder`, (e, t) => (t + e) * 0.5), hex: () => Bs(1.2519, Ks(U(`hex`))), gem: () => Rs(1.17, `gem`), crystal: () => ({ size: 1.3805999999999998, silhouette: Is(Ys()), seat: { kind: `front`, faceZ: Math.sqrt(3) / 2 * 0.64 } }), wedge: () => {
-  let e = gs(60, 80), t = ms(e.path), [n, r] = e.spanAt(e.top + (e.bottom - e.top) * 0.5), i = -(e.top - B) / B, a = -(e.bottom - B) / B;
-  return { size: 1.3590719999999998, silhouette: Ls(Qs(t)), seat: { kind: `wrap`, wrapR: Math.max(0.2, (r - n) / 2 / B), wrapY0: a, wrapY1: i, eyeY: i + (a - i) * 0.5, radiusAt: tc(t) } };
-}, shield: () => Rs(1.17, `shield`), dome: () => Rs(1.17, `dome`), arch: () => zs(`arch`, (e, t) => e + (t - e) * 0.42), cloud: () => Us(1.3455, Ks(U(`cloud`, 1)), 0.72), teardrop: () => {
-  let e = hs(88, 48), t = ms(e.path), [n, r] = e.spanAt(e.top + (e.bottom - e.top) * 0.62), i = -(e.bottom - B) / B, a = -(e.top - B) / B;
-  return { size: 1.318122, silhouette: Ls(Qs(t)), seat: { kind: `wrap`, wrapR: Math.max(0.2, (r - n) / 2 / B), wrapY0: i, wrapY1: a, eyeY: (i + a) * 0.5, radiusAt: tc(t) } };
-}, leaf: () => Rs(1.17, `leaf`), square: () => Bs(1.0413, Ks(U(`square`))), starFlower: () => Bs(1.3922999999999999, oc()), sparkle: () => Bs(1.521, Ks(U(`sparkle`))), clover: () => Bs(1.0881, Ks(U(`clover`))), heartChubby: () => Us(1.3571999999999997, Ao, 0.62), house: () => Bs(1.17, Ks(U(`house`))), star6: () => Vs(1.4976, Ks(U(`star6`)), 0.3, 0.18) };
+var js = Object.create(null);
 var Ms = /* @__PURE__ */ new Map();
 var Ns = null;
-function Ps(e) {
-  let t = Ms.get(e);
-  if (t != null) return t;
-  let n = js[e]();
-  return Ms.set(e, n), n;
+// Keep variants separate for avatars with different local settings.
+let modelId = 0;
+function Ps(e, mesh = getEngineConfig().mesh) {
+  let profiles = Ms.get(e);
+  if (!profiles) Ms.set(e, profiles = new Map());
+  const key = [mesh.defaultHalfDepth, mesh.defaultBevel, mesh.bevelSteps,
+    mesh.revolutionSegments, mesh.loftPower, mesh.projectedRadiusFactor].join('/');
+  let model = profiles.get(key);
+  if (model) return model;
+  model = js[e]({
+    ...mesh,
+    bevelSteps: Math.min(16, Math.max(1, Math.round(mesh.bevelSteps))),
+    revolutionSegments: Math.min(256, Math.max(8, Math.round(mesh.revolutionSegments)))
+  });
+  model.cacheId = ++modelId;
+  model.projectedRadiusFactor = mesh.projectedRadiusFactor;
+  if (profiles.size >= 4) profiles.delete(profiles.keys().next().value);
+  profiles.set(key, model);
+  return model;
 }
 function Fs() {
   return Ns ??= { size: 1.17, silhouette: { kind: `solid`, samples: Ks(U(`bean`)), balls: [], isLoop: true, yawPeriod: null }, seat: null }, Ns;
@@ -997,21 +611,21 @@ function Fs() {
 function Is(e) {
   return { kind: `solid`, samples: e, balls: [], isLoop: false, yawPeriod: null };
 }
-function Ls(e) {
+function Ls(e, Ss) {
   return { kind: `solid`, samples: e, balls: [], isLoop: false, yawPeriod: 360 / Ss };
 }
-function Rs(e, t) {
-  return { size: e, silhouette: Ls(Zs(t)), seat: Ws(t, []) };
+function Rs(mesh, e, t) {
+  return { size: e, silhouette: Ls(Zs(t, mesh.revolutionSegments), mesh.revolutionSegments), seat: Ws(t, []) };
 }
-function zs(e, t) {
+function zs(mesh, e, t) {
   let n = ps(e), r = -(n.top - B) / B, i = -(n.bottom - B) / B;
-  return { size: 1.17, silhouette: Ls(Zs(e)), seat: { kind: `wrap`, wrapR: n.beltRadius / B, wrapY0: i, wrapY1: r, eyeY: t(r, i), radiusAt: ec(e) } };
+  return { size: 1.17, silhouette: Ls(Zs(e, mesh.revolutionSegments), mesh.revolutionSegments), seat: { kind: `wrap`, wrapR: n.beltRadius / B, wrapY0: i, wrapY1: r, eyeY: t(r, i), radiusAt: ec(e) } };
 }
-function Bs(e, t) {
-  return Vs(e, t, vs, ys);
+function Bs(mesh, e, t) {
+  return Vs(e, t, mesh.defaultHalfDepth, Math.min(mesh.defaultHalfDepth * .8, mesh.defaultBevel), mesh.bevelSteps);
 }
-function Vs(e, t, n, r) {
-  return { size: e, silhouette: { kind: `extrusion`, rings: ac(t, n, r), isConvex: Hs(t) }, seat: { kind: `front`, faceZ: n } };
+function Vs(e, t, n, r, steps = 4) {
+  return { size: e, silhouette: { kind: `extrusion`, rings: ac(t, n, r, steps), isConvex: Hs(t) }, seat: { kind: `front`, faceZ: n } };
 }
 function Hs(e) {
   let t = 0;
@@ -1024,9 +638,9 @@ function Hs(e) {
   }
   return true;
 }
-function Us(e, t, n) {
-  let r = sc(t, n);
-  return { size: e, silhouette: { kind: `loft`, rings: r.rings }, seat: { kind: `loft`, surfaceZ: cc(r) } };
+function Us(mesh, e, t, n) {
+  let r = sc(t, n, mesh.loftPower);
+  return { size: e, silhouette: { kind: `loft`, rings: r.rings }, seat: { kind: `loft`, surfaceZ: cc(r, mesh.loftPower) } };
 }
 function Ws(e, t) {
   let n = ps(e), r = -(n.bottom - B) / B, i = -(n.top - B) / B, a = ec(e), o = Math.min(i - 0.02, Math.max(r + 0.02, 0));
@@ -1105,10 +719,10 @@ function Xs(e) {
     return c - s2;
   };
 }
-function Zs(e) {
-  return Qs(U(e));
+function Zs(e, Ss) {
+  return Qs(U(e), Ss);
 }
-function Qs(e) {
+function Qs(e, Ss) {
   let t = 1 / 0, n = -1 / 0;
   for (let [, r2] of e) r2 < t && (t = r2), r2 > n && (n = r2);
   let r = [], i = -(t - B) / B, a = -(n - B) / B, o = Xs(e), s2 = (e2) => {
@@ -1131,7 +745,7 @@ function Qs(e) {
     return t2;
   }, f2 = (e2, t2) => {
     let n2 = d(t2);
-    n2 < 0.06 ? r.push({ x: 0, y: e2, z: 0 }) : r.push(...$s(e2, n2));
+    n2 < 0.06 ? r.push({ x: 0, y: e2, z: 0 }) : r.push(...$s(e2, n2, Ss));
   };
   f2(i, t);
   for (let e2 = 1; e2 < 95; e2++) {
@@ -1140,11 +754,11 @@ function Qs(e) {
       r.push({ x: 0, y: s3, z: 0 });
       continue;
     }
-    r.push(...$s(s3, o2));
+    r.push(...$s(s3, o2, Ss));
   }
   return f2(a, n), r;
 }
-function $s(e, t) {
+function $s(e, t, Ss) {
   let n = [];
   for (let r = 0; r < Ss; r++) {
     let i = r / Ss * _s;
@@ -1199,7 +813,7 @@ function ic(e) {
   for (let e2 of c) l.some((t2) => Math.hypot(e2.x - t2.x, e2.y - t2.y) + e2.r <= t2.r + s2 * 0.25) || l.push(e2);
   return l.map((e2) => [(e2.x - B) / B, -(e2.y - B) / B, 0, e2.r / B]);
 }
-function ac(e, t, n) {
+function ac(e, t, n, bs) {
   let r = 1 / 0, i = -1 / 0, a = 1 / 0, o = -1 / 0;
   for (let t2 of e) r = Math.min(r, t2.x), i = Math.max(i, t2.x), a = Math.min(a, t2.y), o = Math.max(o, t2.y);
   let s2 = (r + i) / 2, c = (a + o) / 2, l = Math.max(1e-4, Math.min((i - r) / 2, (o - a) / 2)), u = (e2, r2) => {
@@ -1227,7 +841,7 @@ function oc() {
   }
   return n;
 }
-function sc(e, t) {
+function sc(e, t, Ts) {
   let n = e.length / Ds, r = n > 1 ? Array.from({ length: Ds }, (t2, r2) => e[Math.floor(r2 * n)]) : e, i = 1 / 0, a = -1 / 0, o = 1 / 0, s2 = -1 / 0;
   for (let e2 of r) i = Math.min(i, e2.x), a = Math.max(a, e2.x), o = Math.min(o, e2.y), s2 = Math.max(s2, e2.y);
   let c = { x: (i + a) / 2, y: (o + s2) / 2 }, l = [];
@@ -1237,7 +851,7 @@ function sc(e, t) {
   }
   return { rings: l, center: c, depth: t };
 }
-function cc({ rings: e, center: t, depth: n }) {
+function cc({ rings: e, center: t, depth: n }, Ts) {
   let r = e[Math.floor(e.length / 2)], i = new Float64Array(Os);
   for (let e2 = 0; e2 < Os; e2++) {
     let n2 = (e2 + 0.5) / Os * Math.PI * 2, a2 = Math.cos(n2), o = Math.sin(n2), s2 = 0;
@@ -1276,7 +890,7 @@ function bc(e) {
   });
 }
 function xc(e, t) {
-  return Math.max(uc, e.size) * (dc * t / fc);
+  return Math.max(uc, e.size) * (e.projectedRadiusFactor === dc / fc || e.projectedRadiusFactor == null ? dc * t / fc : e.projectedRadiusFactor * t);
 }
 function Sc(e, t, n) {
   return kc(e.silhouette, Tc(e, t, n)).flatMap(Oc);
@@ -1285,7 +899,7 @@ function Cc(e, t, n) {
   let r = e.silhouette;
   if (r.kind !== `extrusion` || !r.isConvex) return Sc(e, t, n);
   let { project: i } = Tc(e, t, n);
-  return Oc(jc(r.rings.flat().map(i)));
+  return Oc(jc((r.flatRings ??= r.rings.flat()).map(i)));
 }
 function wc(e, t, n, r) {
   return e.seat == null ? [] : Pc(e.seat, r, Tc(e, t, n)).flatMap(Oc);
@@ -1361,7 +975,22 @@ function Ac(e, { project: t, origin: n, radius: r }) {
   return i.length >= 3 ? jc(i) : i;
 }
 function jc(e) {
-  let t = Mc(e.filter((e2) => Number.isFinite(e2.x) && Number.isFinite(e2.y)));
+  let candidates = e.filter(p => Number.isFinite(p.x) && Number.isFinite(p.y));
+  // Points strictly inside the four extrema cannot be on the convex hull.
+  // Keep the boundary, including every point of a degenerate projection.
+  if (candidates.length > 200) {
+    let left = candidates[0], top = left, right = left, bottom = left;
+    for (const p of candidates) {
+      if (p.x < left.x) left = p;
+      if (p.x > right.x) right = p;
+      if (p.y < top.y) top = p;
+      if (p.y > bottom.y) bottom = p;
+    }
+    const edge = (a, b, p) => (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
+    candidates = candidates.filter(p => edge(left, top, p) <= 0 || edge(top, right, p) <= 0 ||
+      edge(right, bottom, p) <= 0 || edge(bottom, left, p) <= 0);
+  }
+  let t = Mc(candidates);
   if (t.length < 3) return t;
   let n = (e2, t2, n2) => (t2.x - e2.x) * (n2.y - e2.y) - (t2.y - e2.y) * (n2.x - e2.x), r = [];
   for (let e2 of t) {
@@ -1533,7 +1162,7 @@ function Rc(e, { loops: t, shiftY: n }, { rotate: r, project: i }) {
   }).filter((e2) => e2.length > 2);
 }
 var zc = { kind: `extrusion`, halfDepth: 0.36, bevel: 0.22 };
-var Bc = { cloud: { kind: `loft`, depth: 0.72 }, square: zc, sparkle: zc, clover: zc, heartChubby: { kind: `loft`, depth: 0.62 }, starFlower: zc, teardrop: { kind: `revolve` }, tablet: { kind: `pill`, axis: 0 }, wedge: { kind: `revolve` }, house: zc, star6: { kind: `extrusion`, halfDepth: 0.3, bevel: 0.18 }, pebble: { kind: `revolve` }, bean: { kind: `inscribedBalls` }, egg: { kind: `revolve` }, squircle: { kind: `roundedSlab`, halfDepth: 0.28, edge: 0.11 }, capsule: { kind: `pill`, axis: 1 }, cylinder: { kind: `revolve` }, hex: zc, gem: { kind: `revolve` }, crystal: { kind: `crystal` }, shield: { kind: `revolve` }, dome: { kind: `revolve` }, arch: { kind: `revolve` }, leaf: { kind: `revolve` } };
+var Bc = Object.create(null);
 var Vc = Math.PI * 2;
 var Hc = 1024;
 var Uc = { yaw: 0, pitch: 0, roll: 0 };
@@ -1735,8 +1364,77 @@ function Tl(e) {
   }
   return t;
 }
+// Neighbouring faces on an extrusion share edges. Cancel them by ring index
+// before computing the outline, avoiding thousands of short-lived polygons.
+function extrusionEdges(rings, project) {
+  const count = rings[0].length;
+  const last = rings.length - 1;
+  const rows = rings.map(row => row.map(vertex => {
+    const { x, y } = project(vertex);
+    return { x: Math.round(x * bl), y: Math.round(y * bl) };
+  }));
+  const signs = new Int8Array(last * count);
+  for (let row = 0; row < last; row++) {
+    for (let j = 0; j < count; j++) {
+      const k = (j + 1) % count;
+      const a = rows[row][j], b = rows[row][k], c = rows[row + 1][k], d = rows[row + 1][j];
+      const first = G(a.x, a.y, b.x, b.y, c.x, c.y);
+      const second = G(a.x, a.y, c.x, c.y, d.x, d.y);
+      // A folded quad needs the general intersection and triangulation path.
+      if (first * second < 0 ||
+          G(b.x,b.y,c.x,c.y,d.x,d.y) * G(b.x,b.y,d.x,d.y,a.x,a.y) < 0) return null;
+      signs[row * count + j] = Math.sign(first + second);
+    }
+  }
+  const edges = [];
+  function add(a, b) {
+    if (a.x !== b.x || a.y !== b.y) edges.push({ ax: a.x, ay: a.y, bx: b.x, by: b.y, count: 1 });
+  }
+  const capSigns = [];
+  for (const row of [last, 0]) {
+    const points = rows[row];
+    const sign = Math.sign(Il(points.flatMap(p => [p.x, p.y])));
+    capSigns[row] = sign;
+    if (!sign) return null;
+    for (let i = 0; i < count; i++) {
+      const j = sign > 0 ? i : (2 * count - 2 - i) % count;
+      const adjacent = row ? -signs[(last - 1) * count + j] : signs[j];
+      if (sign === -adjacent) continue;
+      const a = points[j], b = points[(j + 1) % count];
+      if (sign > 0) add(a, b);
+      else add(b, a);
+    }
+  }
+  for (let row = 0; row < last; row++) {
+    for (let j = 0; j < count; j++) {
+      const index = row * count + j, sign = signs[index];
+      if (!sign) continue;
+      const k = (j + 1) % count;
+      const a = rows[row][j], b = rows[row][k], c = rows[row + 1][k], d = rows[row + 1][j];
+      const top = sign !== (row ? signs[index - count] : -capSigns[0]);
+      const bottom = sign !== (row + 1 === last ? capSigns[last] : signs[index + count]);
+      const right = sign !== signs[row * count + k];
+      const left = sign !== signs[row * count + (j + count - 1) % count];
+      if (sign > 0) {
+        if (top) add(a, b);
+        if (right) add(b, c);
+        if (bottom) add(c, d);
+        if (left) add(d, a);
+      } else {
+        if (bottom) add(d, c);
+        if (right) add(c, b);
+        if (top) add(b, a);
+        if (left) add(a, d);
+      }
+    }
+  }
+  return edges;
+}
 function El(e) {
-  let t = Dl(e), n = Ol(t);
+  return outlineFromEdges(Dl(e));
+}
+function outlineFromEdges(t) {
+  const n = Ol(t);
   return Nl(Ml(jl(t.flatMap((e2) => kl(e2, n)))));
 }
 function Dl(e) {
@@ -2542,24 +2240,28 @@ function cf(e) {
 var lf = 144;
 var uf = 184 / 256;
 var df = 180 / Math.PI;
-var ff = 16e6;
+var ff = 4e6;
 var pf = 0.6;
 var mf = 256;
 var hf = /* @__PURE__ */ new Set([`pumpkin`]);
 var gf = /* @__PURE__ */ new Map();
 var _f = 0;
+// Stable expressions share pre-projected contours. Morph and blink snapshots
+// have mutable coordinates and are keyed by value instead.
+const eyeNames = new Map(Object.entries(RUNTIME_EXPRESSION_EYES).map(([name, pair]) => [pair, name]));
+const contoursByFace = new Map();
 var vf = /* @__PURE__ */ new Map();
 function yf(e, t, n, r = {}) {
-  let i = Math.max(8, Math.round(n * e.zoom / uf)), a = Math.max(i, lf), o = Cf(e, n), { body: s2, eyes: c, stem: l } = Df(e.body, o, a, e.eyes), [u, d, f2, p] = Mf(e, n, i, a), m = `matrix(${If(u)} 0 0 ${If(d)} ${If(f2)} ${If(p)})`, h = r.isProof === true && e.body !== `pumpkin` ? cu(e.body, o, a, t.ink) : null;
-  if (e.glow != null) {
-    let t2 = Pf(e.glow, a);
+  let i = Math.max(8, Math.round(n * e.zoom / uf)), a = Math.max(i, lf), o = Cf(e, n), { body: s2, eyes: c, stem: l } = Df(e.body, o, a, e.eyes, e.eyeLayout, e.renderConfig), [u, d, f2, p] = Mf(e, n, i, a), m = `matrix(${If(u)} 0 0 ${If(d)} ${If(f2)} ${If(p)})`, h = r.meshProof && e.body !== `pumpkin` ? r.meshProof(e.body, o, a, t.ink) : null;
+  if (r.meshGlow) {
+    let t2 = r.meshGlow(e.glow, a);
     return { size: n, sprite: a, transform: m, body: [...s2, ...l.map((e2) => e2.d)], bodyFill: t2, eyes: [], eyeFill: null, proof: h, stem: [] };
   }
   let g = t.cutout ? null : ka(t), _ = e.eyes == null ? [] : c;
   return { size: n, sprite: a, transform: m, body: s2, bodyFill: Oa(t), eyes: _, eyeFill: g, proof: h, stem: l };
 }
 function bf(e, t) {
-  let n = Math.max(8, Math.round(t * e.zoom / uf)), r = Math.max(n, lf), i = Cf(e, t), { body: a, eyes: o, stem: s2 } = Df(e.body, i, r, e.eyes), [c, l, u, d] = Mf(e, t, n, r), f2 = ([e2, t2]) => [c * e2 + u, l * t2 + d], p = (e2) => Nf(e2).map((e3) => e3.map(f2)), m = s2.map((e2) => ({ fill: e2.fill, loops: p(e2.d) }));
+  let n = Math.max(8, Math.round(t * e.zoom / uf)), r = Math.max(n, lf), i = Cf(e, t), { body: a, eyes: o, stem: s2 } = Df(e.body, i, r, e.eyes, e.eyeLayout, e.renderConfig), [c, l, u, d] = Mf(e, t, n, r), f2 = ([e2, t2]) => [c * e2 + u, l * t2 + d], p = (e2) => Nf(e2).map((e3) => e3.map(f2)), m = s2.map((e2) => ({ fill: e2.fill, loops: p(e2.d) }));
   return { center: [c * r / 2 + u, l * r / 2 + d], radius: e.zoom * t / 2, body: [...a.flatMap(p), ...m.flatMap(({ loops: e2 }) => e2)], eyes: e.eyes == null ? [] : o.flatMap(p), ...m.length === 0 ? {} : { painted: m } };
 }
 function xf(e, t, n = e.size) {
@@ -2595,27 +2297,42 @@ function Ef(e) {
   let t = (e % 180 + 180) % 180;
   return Math.abs(t - 90) >= 0.5 ? e : e + (t <= 90 ? 89.5 - t : 90.5 - t);
 }
-function Df(e, t, n, r) {
-  if (e === `pumpkin`) {
-    let e2 = Pd(t, n), i = r == null ? [] : Fd(e2, t, n, $a(r));
-    return { body: [Tl([e2.body])], eyes: i.map((e3) => Tl([e3])), stem: Id(e2.stem).map(({ fill: e3, polygons: t2 }) => ({ d: Tl(t2), fill: e3 })) };
-  }
-  return { body: kf(e, t, n), eyes: r == null ? [] : Of(e, t, n, r), stem: [] };
+function renderPumpkin(t, n, r, layout, cfg) {
+  let e2 = Pd(t, n), i = r == null ? [] : Fd(e2, t, n, $a(r, cfg.eyes, layout));
+  return { body: [Tl([e2.body])], eyes: i.map((e3) => Tl([e3])), stem: Id(e2.stem).map(({ fill: e3, polygons: t2 }) => ({ d: Tl(t2), fill: e3 })) };
 }
-function Of(e, t, n, r) {
-  let i = `${e} ${n} ${t.yaw} ${t.pitch} ${t.roll} ${JSON.stringify(r)}`, a = vf.get(i);
+function Df(e, t, n, r, layout, cfg = getEngineConfig()) {
+  if (e === 'pumpkin' && pumpkinRenderer) return pumpkinRenderer(t, n, r, layout, cfg);
+  const model = Ps(e, cfg.mesh);
+  return { body: kf(e, t, n, model), eyes: r == null ? [] : Of(e, t, n, r, layout, model, cfg.eyes), stem: [] };
+}
+function Of(e, t, n, r, layout, model, eyes) {
+  const name = eyeNames.get(r);
+  const face = `${model.cacheId} ${eyes.baseEyeGap} ${eyes.eyeShiftY} ${eyes.baseEyeWidth} ${eyes.baseEyeHeight} ${eyes.eyeLoopPoints} ${name ?? JSON.stringify(r)} ${layout ? JSON.stringify(layout) : ""}`;
+  const i = `${face} ${n} ${t.yaw} ${t.pitch} ${t.roll}`, a = vf.get(i);
   if (a != null) return vf.delete(i), vf.set(i, a), a;
-  let o = wc(Ps(e), t, n, Qa(e, r)).map((e2) => Tl([e2]));
+  let contours = name && contoursByFace.get(face);
+  if (!contours) {
+    contours = Qa(e, r, layout, eyes);
+    if (name) {
+      if (contoursByFace.size >= 256) contoursByFace.delete(contoursByFace.keys().next().value);
+      contoursByFace.set(face, contours);
+    }
+  }
+  let o = wc(model, t, n, contours).map((e2) => Tl([e2]));
   if (vf.set(i, o), vf.size > mf) for (let e2 of vf.keys()) {
     vf.delete(e2);
     break;
   }
   return o;
 }
-function kf(e, t, n) {
-  let r = Ps(e), i = r.silhouette.kind === `solid` ? r.silhouette.yawPeriod : null, { pitch: a, roll: o } = t, s2 = i == null ? t.yaw : t.yaw - i * Math.floor(t.yaw / i), c = `${e} ${n} ${s2} ${a} ${o}`, l = gf.get(c);
+function kf(e, t, n, r) {
+  let i = r.silhouette.kind === `solid` ? r.silhouette.yawPeriod : null, { pitch: a, roll: o } = t, s2 = i == null ? t.yaw : t.yaw - i * Math.floor(t.yaw / i), c = `${r.cacheId} ${n} ${s2} ${a} ${o}`, l = gf.get(c);
   if (l != null) return gf.delete(c), gf.set(c, l), l;
-  let u = jf(Cc(r, { yaw: s2, pitch: a, roll: o }, n));
+  const rotation = { yaw: s2, pitch: a, roll: o };
+  const edges = r.silhouette.kind === 'extrusion' && !r.silhouette.isConvex
+    ? extrusionEdges(r.silhouette.rings, Tc(r, rotation, n).project) : null;
+  let u = edges ? [outlineFromEdges(edges)] : jf(Cc(r, rotation, n));
   gf.set(c, u), _f += Af(u);
   for (let [e2, t2] of gf) {
     if (_f <= ff) break;
@@ -3016,13 +2733,19 @@ function em(e, t, n, r = {}) {
   let i = e.zoom * n / 2, [a, o] = e.squash;
   if (i === 0 || a === 0 || o === 0) return { size: n, body: ``, eyes: ``, glow: null, proof: null };
   let s2 = [Math.abs(a), Math.abs(o)], c = n / 2 + i * e.offset[0], l = n / 2 - i * (e.squashAnchor * (1 - o) + e.offset[1]), u = (e2) => `${ym(c + e2[0] * i)} ${ym(l - e2[1] * i)}`, d = (e2) => e2.map((e3) => sm(e3, u, Math.abs(i))).join(``), f2 = tm(e, Math.abs(i));
-  return { size: n, body: d(t.cutout ? pp(s2, f2) : [mp(s2, 1)]), eyes: t.cutout ? `` : d(f2), glow: e.glow === null ? null : lm(e.glow, s2, u, Math.abs(i)), proof: r.isProof === true ? um(e, t, s2, u, i, n) : null };
+  return { size: n, body: d(t.cutout ? pp(s2, f2) : [mp(s2, 1)]), eyes: t.cutout ? `` : d(f2), glow: !r.sphereGlow ? null : r.sphereGlow(e.glow, s2, u, Math.abs(i)), proof: r.sphereProof ? r.sphereProof(e, t, s2, u, i, n) : null };
 }
 function tm(e, t) {
   if (e.eyes === null) return [];
   let n = fr(e.quat), r = [Math.abs(e.squash[0]), Math.abs(e.squash[1])], i = r[0] < 1 || r[1] < 1, a = [];
+  const eyes = (e.renderConfig ?? getEngineConfig()).eyes;
+  const base = DEFAULT_ENGINE_CONFIG.eyes;
+  const gap = (e.eyeLayout ?? configuredEyeLayout("sphere", eyes)).gap - Za.sphere.gap;
+  const lift = e.eyeLayout?.shiftY ?? eyes.eyeShiftY;
+  const detail = Math.min(256, Math.max(8, eyes.eyeLoopPoints)) / base.eyeLoopPoints;
   return e.eyes.forEach((e2, o) => {
-    for (let s2 of am(e2, Cr[o], Zp[o], n, t)) {
+    for (let s2 of am(e2, Cr[o], Zp[o], n, t * detail, eyes.baseEyeWidth / base.baseEyeWidth,
+      eyes.baseEyeHeight / base.baseEyeHeight, gap / 2, lift)) {
       let e3 = i ? fp(s2, r) : s2;
       e3 !== null && a.push(e3);
     }
@@ -3051,11 +2774,11 @@ function im(e, t, n = `gb-avatar-sphere`, r = e.size) {
   }
   return sf(e.size, n, r, [...i.length > 0 ? [Y(`defs`, {}, i)] : [], ...a]);
 }
-function am(e, t, n, r, i) {
+function am(e, t, n, r, i, width, height, gap, lift) {
   let a = Fp(e, i * Math.max(1, e.lidY));
   if (a.length === 0) return [];
   let o = L(r, t.M), s2 = L(r, t.C), c = L(r, t.T), l = Math.atan2(o[1], o[0]), u = Math.cos(e.tilt), d = Math.sin(e.tilt), [f2, p] = e.off, m = ([t2, n2]) => {
-    let r2 = n2 * e.lidY, i2 = f2 + u * t2 + d * r2, a2 = p - d * t2 + u * r2, l2 = Math.sqrt(i2 * i2 + a2 * a2), m2 = l2 > 1e-12 ? Math.sin(l2) / l2 : 1, h2 = Math.cos(l2);
+    let r2 = n2 * e.lidY * height, i2 = f2 + gap + u * t2 * width + d * r2, a2 = p + lift - d * t2 * width + u * r2, l2 = Math.sqrt(i2 * i2 + a2 * a2), m2 = l2 > 1e-12 ? Math.sin(l2) / l2 : 1, h2 = Math.cos(l2);
     return [h2 * o[0] + m2 * (i2 * s2[0] + a2 * c[0]), h2 * o[1] + m2 * (i2 * s2[1] + a2 * c[1]), h2 * o[2] + m2 * (i2 * s2[2] + a2 * c[2])];
   }, h = [];
   for (let e2 of a) {
@@ -3144,258 +2867,264 @@ function ym(e) {
   return String(Math.round(e * 100) / 100);
 }
 var bm = 114.5;
-var xm = 0.62;
-var Sm = 96;
-var Cm = Math.PI * 2;
-var wm = { dots: 22, orbit: 19, radar: 19, progress: 19, gather: 19, wave: 16, send: 20, receive: 20, dock: 20, ball: 18, pencil: 17, bang: 13, standby: 13 };
-var Tm = { dots: 1.5, orbit: 1.14, radar: 1.14, progress: 1.32, gather: 1.15, wave: 1.42, send: 1.12, receive: 1.12, dock: 1.3, ball: 1.22, pencil: 1.18, bang: 1.28, standby: 1.75 };
-var Em = 22;
-var Dm = 62;
-var Om = 0.84;
-var km = 0.22;
-var Am = 1.02;
-var jm = 9;
-var Mm = 1400;
-var Nm = 1500;
-var Pm = 1700;
-var Fm = 2500;
-var Im = 0.68;
-var Lm = Fm * Im;
-var Rm = 2.4;
-var zm = 120;
-var Bm = Gi(`progress`) * 1e3;
-var Vm = Gi(`spawning`) * 1e3;
-var Hm = [-2, -1, 1, 2];
-var Um = (e) => (e % 1 + 1) % 1;
-var Wm = (e, t) => {
-  let n = e.length, r = t / n * Math.PI * 2, i = Math.cos(r), a = Math.sin(r);
-  return Array.from({ length: n }, (r2, o) => {
-    let [s2, c] = e[((o - t) % n + n) % n], l = s2 - B, u = c - B;
-    return [B + l * i - u * a, B + l * a + u * i];
+// Legacy low-level morph frames are optional. Defer their geometry tables
+// so ordinary avatars and still renders don't allocate them during import.
+let morphRenderer;
+function createMorphRenderer() {
+  var xm = 0.62;
+  var Sm = 96;
+  var Cm = Math.PI * 2;
+  var wm = { dots: 22, orbit: 19, radar: 19, progress: 19, gather: 19, wave: 16, send: 20, receive: 20, dock: 20, ball: 18, pencil: 17, bang: 13, standby: 13 };
+  var Tm = { dots: 1.5, orbit: 1.14, radar: 1.14, progress: 1.32, gather: 1.15, wave: 1.42, send: 1.12, receive: 1.12, dock: 1.3, ball: 1.22, pencil: 1.18, bang: 1.28, standby: 1.75 };
+  var Em = 22;
+  var Dm = 62;
+  var Om = 0.84;
+  var km = 0.22;
+  var Am = 1.02;
+  var jm = 9;
+  var Mm = 1400;
+  var Nm = 1500;
+  var Pm = 1700;
+  var Fm = 2500;
+  var Im = 0.68;
+  var Lm = Fm * Im;
+  var Rm = 2.4;
+  var zm = 120;
+  var Bm = Gi(`progress`) * 1e3;
+  var Vm = Gi(`spawning`) * 1e3;
+  var Hm = [-2, -1, 1, 2];
+  var Um = (e) => (e % 1 + 1) % 1;
+  var Wm = (e, t) => {
+    let n = e.length, r = t / n * Math.PI * 2, i = Math.cos(r), a = Math.sin(r);
+    return Array.from({ length: n }, (r2, o) => {
+      let [s2, c] = e[((o - t) % n + n) % n], l = s2 - B, u = c - B;
+      return [B + l * i - u * a, B + l * a + u * i];
+    });
+  };
+  var Gm = Array.from({ length: Sm }, (e, t) => {
+    let n = t / Sm * Cm;
+    return [B + Math.cos(n) * B, B + Math.sin(n) * B];
   });
-};
-var Gm = Array.from({ length: Sm }, (e, t) => {
-  let n = t / Sm * Cm;
-  return [B + Math.cos(n) * B, B + Math.sin(n) * B];
-});
-var Km = hs(88, 18).ring;
-var qm = Wm(Km, Km.length / 2);
-var Jm = (e) => e === `pencil` ? qm : Gm;
-var Ym = (e, t) => {
-  let n = e / 2, r = B - t / 2 + n, i = B + t / 2 - n;
-  return `M${B - n} ${r}A${n} ${n} 0 0 1 ${B + n} ${r}L${B + n} ${i}A${n} ${n} 0 0 1 ${B - n} ${i}Z`;
-};
-var Xm = (e, t, n) => {
-  let r = e / 2, i = t / 2, a = B - n / 2, o = B + n / 2;
-  return `M${B - r} ${a + r}A${r} ${r} 0 0 1 ${B + r} ${a + r}L${B + i} ${o - i}A${i} ${i} 0 0 1 ${B - i} ${o - i}Z`;
-};
-var Zm = Ym(30, 88);
-var Qm = Xm(30, 17, 96);
-var $m = (e, t, n, r, i) => ({ type: `disc`, key: e, cx: t, cy: n, r, opacity: i });
-var eh = (e, t, n, r) => ({ type: `ring`, key: e, cx: B, cy: B, r: t, width: n, opacity: r });
-var th = (e, t, n, r) => ({ type: `shape`, key: e, d: t, transform: n, opacity: r });
-var nh = (e, t, n, r) => ({ type: `stroke`, key: e, d: t, width: n, opacity: r });
-var rh = { lift: 0, pop: 1, tone: 1 };
-var ih = (e, t, n, r) => {
-  let i = Um(e.stateTime * 1e3 / Mm + 0.119), a = Math.abs(i - t / 3), o = Math.min(a, 1 - a), s2 = r ? 1 : Math.exp(-(o * o) / 0.045), c = +!r;
-  return { lift: s2 * jm * n * c, pop: 1 + c * (Om + km * s2 - 1), tone: 1 - c * 0.5 * (1 - s2) };
-};
-var ah = (e) => 0.42 + 0.29 * Math.sin(e * 21e-4) * Math.sin(e * 34e-4) + 0.29 * Math.sin(e * 13e-4 + 1.7);
-var oh = (e, t) => ah(e) * (0.55 + 0.45 * Math.sin(e * 0.012 - Math.abs(t) * 1.05));
-var sh = (e) => -Math.PI * 1.25 + Wi(e)() * Math.PI * 1.5;
-var ch = (e) => {
-  let t = 0.62, n = 416 / (t * t), r = Math.sqrt(80 / n);
-  if (e < r) return 0.5 * n * e * e;
-  let i = Um((e - r) / t);
-  return 40 - 208 * i * (1 - i);
-};
-var lh = (e) => {
-  let t = Um(e / Fm);
-  if (t < Im) {
-    let n2 = t / Im, r = n2 * n2 * (3 - 2 * n2), i = F(n2 / 0.08, 0, 1) * F((1 - n2) / 0.08, 0, 1);
-    return { x: -54 + 118 * r, y: 26, wig: Math.sin(n2 * 24) * 3.2 * i, rot: 17 + Math.sin(e * 6e-4) * 1 };
+  var Km = hs(88, 18).ring;
+  var qm = Wm(Km, Km.length / 2);
+  var Jm = (e) => e === `pencil` ? qm : Gm;
+  var Ym = (e, t) => {
+    let n = e / 2, r = B - t / 2 + n, i = B + t / 2 - n;
+    return `M${B - n} ${r}A${n} ${n} 0 0 1 ${B + n} ${r}L${B + n} ${i}A${n} ${n} 0 0 1 ${B - n} ${i}Z`;
+  };
+  var Xm = (e, t, n) => {
+    let r = e / 2, i = t / 2, a = B - n / 2, o = B + n / 2;
+    return `M${B - r} ${a + r}A${r} ${r} 0 0 1 ${B + r} ${a + r}L${B + i} ${o - i}A${i} ${i} 0 0 1 ${B - i} ${o - i}Z`;
+  };
+  var Zm = Ym(30, 88);
+  var Qm = Xm(30, 17, 96);
+  var $m = (e, t, n, r, i) => ({ type: `disc`, key: e, cx: t, cy: n, r, opacity: i });
+  var eh = (e, t, n, r) => ({ type: `ring`, key: e, cx: B, cy: B, r: t, width: n, opacity: r });
+  var th = (e, t, n, r) => ({ type: `shape`, key: e, d: t, transform: n, opacity: r });
+  var nh = (e, t, n, r) => ({ type: `stroke`, key: e, d: t, width: n, opacity: r });
+  var rh = { lift: 0, pop: 1, tone: 1 };
+  var ih = (e, t, n, r) => {
+    let i = Um(e.stateTime * 1e3 / Mm + 0.119), a = Math.abs(i - t / 3), o = Math.min(a, 1 - a), s2 = r ? 1 : Math.exp(-(o * o) / 0.045), c = +!r;
+    return { lift: s2 * jm * n * c, pop: 1 + c * (Om + km * s2 - 1), tone: 1 - c * 0.5 * (1 - s2) };
+  };
+  var ah = (e) => 0.42 + 0.29 * Math.sin(e * 21e-4) * Math.sin(e * 34e-4) + 0.29 * Math.sin(e * 13e-4 + 1.7);
+  var oh = (e, t) => ah(e) * (0.55 + 0.45 * Math.sin(e * 0.012 - Math.abs(t) * 1.05));
+  var sh = (e) => -Math.PI * 1.25 + Wi(e)() * Math.PI * 1.5;
+  var ch = (e) => {
+    let t = 0.62, n = 416 / (t * t), r = Math.sqrt(80 / n);
+    if (e < r) return 0.5 * n * e * e;
+    let i = Um((e - r) / t);
+    return 40 - 208 * i * (1 - i);
+  };
+  var lh = (e) => {
+    let t = Um(e / Fm);
+    if (t < Im) {
+      let n2 = t / Im, r = n2 * n2 * (3 - 2 * n2), i = F(n2 / 0.08, 0, 1) * F((1 - n2) / 0.08, 0, 1);
+      return { x: -54 + 118 * r, y: 26, wig: Math.sin(n2 * 24) * 3.2 * i, rot: 17 + Math.sin(e * 6e-4) * 1 };
+    }
+    let n = Un((t - Im) / 0.31999999999999995);
+    return { x: 64 - 118 * n, y: 26 - 20 * Math.sin(n * Math.PI), wig: 0, rot: 17 - 2 * Math.sin(n * Math.PI) + Math.sin(e * 6e-4) * 1 };
+  };
+  var uh = (e) => {
+    let t = lh(e);
+    return [B + t.x, B + t.y + t.wig + 19];
+  };
+  var dh = (() => {
+    let e = [];
+    for (let t = 0; t < Lm; t++) {
+      let n = uh(t), r = e[e.length - 1];
+      (r === void 0 || Math.hypot(n[0] - r.point[0], n[1] - r.point[1]) > Rm) && e.push({ at: t, point: n });
+    }
+    return e;
+  })();
+  var fh = (e) => {
+    let t = Um(e / Fm) * Fm, n = Math.min(t, Lm), r = dh.filter((e2) => e2.at <= n), i = n > (r.length > 0 ? r[r.length - 1].at : n) ? [uh(n)] : [], a = [...r.map((e2) => e2.point), ...i].slice(-64);
+    return t < Lm ? a : a.slice(Math.floor((t - Lm) / 1e3 * zm));
+  };
+  var ph = (e) => {
+    let t = e.length, n = `M${e[0][0].toFixed(1)} ${e[0][1].toFixed(1)}`;
+    if (t === 2) return n + `L${e[1][0].toFixed(1)} ${e[1][1].toFixed(1)}`;
+    for (let r = 0; r < t - 1; r++) {
+      let i = e[Math.max(r - 1, 0)], a = e[r], o = e[r + 1], s2 = e[Math.min(r + 2, t - 1)], c = a[0] + (o[0] - i[0]) / 6, l = a[1] + (o[1] - i[1]) / 6, u = o[0] - (s2[0] - a[0]) / 6, d = o[1] - (s2[1] - a[1]) / 6;
+      n += `C${c.toFixed(1)} ${l.toFixed(1)} ${u.toFixed(1)} ${d.toFixed(1)} ${o[0].toFixed(1)} ${o[1].toFixed(1)}`;
+    }
+    return n;
+  };
+  var mh = (e, t, n) => {
+    let r = [B - Dm, B + Dm], i = [];
+    for (let a = 0; a < 2; a++) {
+      let o = F((e - a * 0.12) / (1 - a * 0.12), 0, 1);
+      if (o <= 4e-3) continue;
+      let s2 = I(o), c = Wn(o), l = ih(t, a === 0 ? 0 : 2, e, n);
+      i.push($m(`dots.${a}`, B + (r[a] - B) * c, B - l.lift, Em * s2 * l.pop * Am, s2 * l.tone));
+    }
+    return i;
+  };
+  var hh = (e, t) => {
+    let n = I(e), r = 52 * Wn(e), i = t.stateTime * 1e3 * 17e-4;
+    return Array.from({ length: 5 }, (e2, t2) => {
+      let a = i + t2 * Math.PI * 2 / 5, o = Math.cos(a), s2 = 0.5 + 0.5 * F(o, 0, 1);
+      return $m(`orbit.${t2}`, B + r * Math.sin(a), B - r * 0.42 * Math.cos(a), Math.max(12 * s2 * n, 0.3), F((o + 0.4) / 0.6, 0.18, 1) * n);
+    });
+  };
+  var gh = (e, t, n) => {
+    let r = I(e);
+    return Array.from({ length: 3 }, (e2, i) => {
+      let a = Um(t.stateTime * 1e3 / 1300 + i / 3);
+      return eh(`radar.${i}`, n + (104 - n) * a, 3.4 * (1 - a * 0.55), r * (1 - a) * 0.9);
+    });
+  };
+  var _h = (e, t) => {
+    let n = I(e), r = 62 * Wn(e), i = F(F(t.shotTime * 1e3 / Bm, 0, 1) / 0.85, 0, 1), a = eh(`progress.track`, r, 5, n * 0.16);
+    return i <= 0 ? [a] : [a, { type: `ring`, key: `progress.arc`, cx: B, cy: B, r, width: 5, opacity: n, arc: { fraction: i, startDeg: -90 } }];
+  };
+  var vh = (e, t) => {
+    let n = I(e), r = [];
+    for (let e2 = 0; e2 < 5; e2++) {
+      let i = F((t.shotTime * 1e3 / Vm - e2 * 0.09) / 0.62, 0, 1);
+      if (i >= 1) continue;
+      let a = 1 - (1 - i) ** 3, o = e2 * 2.4 + i * 2.2, s2 = 96 * (1 - a);
+      r.push($m(`gather.${e2}`, B + s2 * Math.cos(o), B + s2 * Math.sin(o) * 0.8, 9 * (0.5 + 0.5 * a) * n, n * F(i * 5, 0, 1) * (1 - a * 0.25)));
+    }
+    return r;
+  };
+  var yh = (e, t) => {
+    let n = t.stateTime * 1e3, r = [];
+    for (let t2 of Hm) {
+      let i = F((e - Math.abs(t2) * 0.1) / (1 - Math.abs(t2) * 0.1), 0, 1);
+      if (i <= 4e-3) continue;
+      let a = Wn(i), o = oh(n, t2), s2 = (7 + 9 * F(o, 0.08, 1)) * I(i), c = 6 * F(o, 0, 1) * i;
+      r.push($m(`wave.${t2}`, B + t2 * 44 * a, B - c, s2, i));
+    }
+    return r;
+  };
+  var bh = (e, t) => {
+    let n = I(e), r = Um(t.stateTime * 1e3 / Nm), i = F((r - 0.18) / 0.55, 0, 1), a = i * i * (0.4 + 0.6 * i), o = 0.74, s2 = -0.62, c = [];
+    if (i > 0 && i < 1) {
+      let e2 = 108 * a;
+      c.push($m(`send.packet`, B + o * e2, B + s2 * e2, 10 * (1 - a * 0.55) * n, n * (1 - a * a)));
+    }
+    let l = F((r - 0.26) / 0.55, 0, 1), u = l * l * (0.4 + 0.6 * l);
+    if (i > 0 && l > 0 && l < 1) {
+      let e2 = 108 * u;
+      c.push($m(`send.streak`, B + o * e2, B + s2 * e2, 5 * (1 - u * 0.6) * n, n * 0.3 * (1 - u)));
+    }
+    let d = F((r - 0.18) / 0.3, 0, 1);
+    return d > 0 && d < 1 && c.push(eh(`send.launch`, 20 + 34 * I(d), 2.8 * (1 - d), n * (1 - d) * 0.8)), c;
+  };
+  var xh = (e, t) => {
+    let n = I(e), r = t.stateTime * 1e3, i = sh(Math.floor(r / Pm)), a = Um(r / Pm), o = F(a / 0.6, 0, 1), s2 = 1 - (1 - o) ** 3, c = Math.cos(i), l = Math.sin(i), u = 108 * (1 - s2), d = [];
+    if (o < 1) {
+      let e2 = 18 * Math.sin(o * Math.PI) * (1 - s2 * 0.7);
+      d.push($m(`receive.packet`, B + c * u - l * e2, B + l * u + c * e2, 3.5 + 6.5 * s2, n * F(o * 3.5, 0, 1) * (0.3 + 0.7 * s2)));
+    }
+    let f2 = F((a - 0.58) / 0.32, 0, 1);
+    return f2 > 0 && f2 < 1 && d.push(eh(`receive.absorb`, 20 + 26 * I(f2), 2.8 * (1 - f2), n * (1 - f2) * 0.8)), d;
+  };
+  var Sh = (e, t) => {
+    let n = I(e), r = t.stateTime * 1e3, i = [];
+    for (let e2 = 0; e2 < 2; e2++) {
+      let a = F((t.stateTime - (0.2 + e2 * 1.3)) / 0.9, 0, 1);
+      if (a <= 0) continue;
+      let o = 1 - (1 - a) ** 3, s2 = r * 1e-3 * 1.1 + e2 * Math.PI, c = B + 42 * Math.sin(s2), l = B + 21 * Math.cos(s2) + Math.sin(r * 3e-3 + e2) * 2, u = B - 120 + e2 * 30, d = B + 95;
+      i.push($m(`dock.${e2}`, u + (c - u) * o, d + (l - d) * o, (7 + 3 * o) * n, n * F(a * 4, 0, 1)));
+    }
+    return i;
+  };
+  var Ch = (e, t) => {
+    let n = t.stateTime * 1e3, r = lh(n), i = (r.rot - 90) * Math.PI / 180, a = Math.cos(i) * 68, o = Math.sin(i) * 68, s2 = B + (r.x + a) * e, c = B + (r.y + r.wig * 0.15 + o) * e, l = [th(`pencil.shaft`, Zm, `translate(${s2.toFixed(1)} ${c.toFixed(1)}) rotate(${(r.rot * e).toFixed(1)}) scale(${I(e).toFixed(3)}) translate(${-B} ${-B})`, F(e * 1.6 - 0.3, 0, 1))], u = fh(n);
+    return u.length >= 2 && l.push(nh(`pencil.ink`, ph(u), 6, F(e * 1.2, 0, 1))), l;
+  };
+  var wh = (e, t) => {
+    let n = t.stateTime, r = I(F(e * 1.1, 0, 1)), i = Math.exp(-(n % 2.2) * 5.5), a = Math.sin(n * 42) * 2.2 * i;
+    return [th(`bang.bar`, Qm, `translate(0 ${(-26 - (1 - r) * 70).toFixed(1)}) rotate(${a.toFixed(2)} ${B} ${(B - 74).toFixed(1)}) translate(${B} ${B}) scale(${F(e * 1.2, 0, 1).toFixed(3)}) translate(${-B} ${-B})`, F(e * 1.5 - 0.2, 0, 1))];
+  };
+  var Th = (e, t) => {
+    let n = 0.5 + 0.5 * Math.sin(t.stateTime * 1e3 * 16e-4);
+    return [$m(`standby.halo`, B, B, 26 + 7 * n, I(e) * (0.06 + 0.1 * n))];
+  };
+  var Eh = (e, t, n, r, i) => {
+    switch (e) {
+      case `dots`:
+        return mh(t, n, i);
+      case `orbit`:
+        return hh(t, n);
+      case `radar`:
+        return gh(t, n, r);
+      case `progress`:
+        return _h(t, n);
+      case `gather`:
+        return vh(t, n);
+      case `wave`:
+        return yh(t, n);
+      case `send`:
+        return bh(t, n);
+      case `receive`:
+        return xh(t, n);
+      case `dock`:
+        return Sh(t, n);
+      case `ball`:
+        return [];
+      case `pencil`:
+        return Ch(t, n);
+      case `bang`:
+        return wh(t, n);
+      case `standby`:
+        return Th(t, n);
+      default:
+        throw Error(`Unhandled case: ${String(e)}`);
+    }
+  };
+  function Dh(e, t) {
+    let { kind: n, isReducedMotion: r } = e, i = F(e.amount, 0, 1), a = F(e.swap, 0, 1), o = a < 0.999 ? e.outgoing : null, s2 = (e2) => e2 === n ? i * a : e2 === o ? i * (1 - a) : 0, c = (t2) => t2 === n ? e.clock : e.outgoingClock, l = F(i / xm, 0, 1), u = n !== `pencil` && o !== `pencil` ? Gm : a >= 0.999 ? Jm(n) : go(Jm(o), Jm(n), Un(a)), d = n ? wm[n] * a + (o ? wm[o] : wm[n]) * (1 - a) : 19, f2 = s2(`dots`), p = n === `dots` || o === `dots`, m = p ? ih(c(`dots`), 1, i, r) : rh, h = p ? 1 + (m.pop - 1) * (f2 / Math.max(i, 1e-3)) : 1, g = s2(`receive`);
+    if (g > 4e-3) {
+      let e2 = F((Um(c(`receive`).stateTime * 1e3 / Pm) - 0.58) / 0.34, 0, 1);
+      h *= 1 + 0.11 * Math.sin(e2 * Math.PI) * g;
+    }
+    let _ = s2(`send`);
+    if (_ > 4e-3) {
+      let e2 = Um(c(`send`).stateTime * 1e3 / Nm), t2 = e2 < 0.18 ? -0.06 * Math.sin(e2 / 0.18 * Math.PI) : 0, n2 = e2 >= 0.18 && e2 < 0.42 ? 0.05 * Math.sin((e2 - 0.18) / 0.24 * Math.PI) : 0;
+      h *= 1 + (t2 + n2) * _;
+    }
+    let v = s2(`bang`);
+    v > 4e-3 && (h *= 1 + 0.04 * Math.exp(-(c(`bang`).stateTime % 2.2) * 5.5) * v);
+    let y = 0, b = 0, x = 0, S = s2(`pencil`);
+    if (S > 4e-3) {
+      let e2 = lh(c(`pencil`).stateTime * 1e3);
+      y += e2.x * S, b += (e2.y + e2.wig * 0.5) * S, x += e2.rot * S;
+    }
+    v > 4e-3 && (b += 58 * v);
+    let C = s2(`ball`);
+    C > 4e-3 && (b += ch(c(`ball`).stateTime) * C);
+    let w = d / B * h, T = s2(`standby`), E2 = T > 0 ? (0.28 + 0.2 * Math.sin(c(`standby`).stateTime * 1e3 * 16e-4)) * T : 0, D = { scale: 1 - i + w * i, dx: y * i, dy: -m.lift * f2 + b * i, rotation: x * i, opacity: (1 - (1 - m.tone) * f2) * (1 - E2), round: Un(l), ring: u }, O = 1 - Gn(F((t - 44) / 90, 0, 1)), ee = n == null ? 1 : Tm[n], k = o ? Tm[o] : ee, te = 1 + (ee * a + k * (1 - a) - 1) * i * O, ne = [];
+    for (let e2 of [o, n]) {
+      if (e2 == null) continue;
+      let t2 = s2(e2);
+      t2 > 4e-3 && ne.push(...Eh(e2, t2, c(e2), d, r));
+    }
+    return { core: D, isFaceVisible: i < 0.5, zoom: te, parts: ne.filter((e2) => e2.opacity > 0) };
   }
-  let n = Un((t - Im) / 0.31999999999999995);
-  return { x: 64 - 118 * n, y: 26 - 20 * Math.sin(n * Math.PI), wig: 0, rot: 17 - 2 * Math.sin(n * Math.PI) + Math.sin(e * 6e-4) * 1 };
-};
-var uh = (e) => {
-  let t = lh(e);
-  return [B + t.x, B + t.y + t.wig + 19];
-};
-var dh = (() => {
-  let e = [];
-  for (let t = 0; t < Lm; t++) {
-    let n = uh(t), r = e[e.length - 1];
-    (r === void 0 || Math.hypot(n[0] - r.point[0], n[1] - r.point[1]) > Rm) && e.push({ at: t, point: n });
-  }
-  return e;
-})();
-var fh = (e) => {
-  let t = Um(e / Fm) * Fm, n = Math.min(t, Lm), r = dh.filter((e2) => e2.at <= n), i = n > (r.length > 0 ? r[r.length - 1].at : n) ? [uh(n)] : [], a = [...r.map((e2) => e2.point), ...i].slice(-64);
-  return t < Lm ? a : a.slice(Math.floor((t - Lm) / 1e3 * zm));
-};
-var ph = (e) => {
-  let t = e.length, n = `M${e[0][0].toFixed(1)} ${e[0][1].toFixed(1)}`;
-  if (t === 2) return n + `L${e[1][0].toFixed(1)} ${e[1][1].toFixed(1)}`;
-  for (let r = 0; r < t - 1; r++) {
-    let i = e[Math.max(r - 1, 0)], a = e[r], o = e[r + 1], s2 = e[Math.min(r + 2, t - 1)], c = a[0] + (o[0] - i[0]) / 6, l = a[1] + (o[1] - i[1]) / 6, u = o[0] - (s2[0] - a[0]) / 6, d = o[1] - (s2[1] - a[1]) / 6;
-    n += `C${c.toFixed(1)} ${l.toFixed(1)} ${u.toFixed(1)} ${d.toFixed(1)} ${o[0].toFixed(1)} ${o[1].toFixed(1)}`;
-  }
-  return n;
-};
-var mh = (e, t, n) => {
-  let r = [B - Dm, B + Dm], i = [];
-  for (let a = 0; a < 2; a++) {
-    let o = F((e - a * 0.12) / (1 - a * 0.12), 0, 1);
-    if (o <= 4e-3) continue;
-    let s2 = I(o), c = Wn(o), l = ih(t, a === 0 ? 0 : 2, e, n);
-    i.push($m(`dots.${a}`, B + (r[a] - B) * c, B - l.lift, Em * s2 * l.pop * Am, s2 * l.tone));
-  }
-  return i;
-};
-var hh = (e, t) => {
-  let n = I(e), r = 52 * Wn(e), i = t.stateTime * 1e3 * 17e-4;
-  return Array.from({ length: 5 }, (e2, t2) => {
-    let a = i + t2 * Math.PI * 2 / 5, o = Math.cos(a), s2 = 0.5 + 0.5 * F(o, 0, 1);
-    return $m(`orbit.${t2}`, B + r * Math.sin(a), B - r * 0.42 * Math.cos(a), Math.max(12 * s2 * n, 0.3), F((o + 0.4) / 0.6, 0.18, 1) * n);
-  });
-};
-var gh = (e, t, n) => {
-  let r = I(e);
-  return Array.from({ length: 3 }, (e2, i) => {
-    let a = Um(t.stateTime * 1e3 / 1300 + i / 3);
-    return eh(`radar.${i}`, n + (104 - n) * a, 3.4 * (1 - a * 0.55), r * (1 - a) * 0.9);
-  });
-};
-var _h = (e, t) => {
-  let n = I(e), r = 62 * Wn(e), i = F(F(t.shotTime * 1e3 / Bm, 0, 1) / 0.85, 0, 1), a = eh(`progress.track`, r, 5, n * 0.16);
-  return i <= 0 ? [a] : [a, { type: `ring`, key: `progress.arc`, cx: B, cy: B, r, width: 5, opacity: n, arc: { fraction: i, startDeg: -90 } }];
-};
-var vh = (e, t) => {
-  let n = I(e), r = [];
-  for (let e2 = 0; e2 < 5; e2++) {
-    let i = F((t.shotTime * 1e3 / Vm - e2 * 0.09) / 0.62, 0, 1);
-    if (i >= 1) continue;
-    let a = 1 - (1 - i) ** 3, o = e2 * 2.4 + i * 2.2, s2 = 96 * (1 - a);
-    r.push($m(`gather.${e2}`, B + s2 * Math.cos(o), B + s2 * Math.sin(o) * 0.8, 9 * (0.5 + 0.5 * a) * n, n * F(i * 5, 0, 1) * (1 - a * 0.25)));
-  }
-  return r;
-};
-var yh = (e, t) => {
-  let n = t.stateTime * 1e3, r = [];
-  for (let t2 of Hm) {
-    let i = F((e - Math.abs(t2) * 0.1) / (1 - Math.abs(t2) * 0.1), 0, 1);
-    if (i <= 4e-3) continue;
-    let a = Wn(i), o = oh(n, t2), s2 = (7 + 9 * F(o, 0.08, 1)) * I(i), c = 6 * F(o, 0, 1) * i;
-    r.push($m(`wave.${t2}`, B + t2 * 44 * a, B - c, s2, i));
-  }
-  return r;
-};
-var bh = (e, t) => {
-  let n = I(e), r = Um(t.stateTime * 1e3 / Nm), i = F((r - 0.18) / 0.55, 0, 1), a = i * i * (0.4 + 0.6 * i), o = 0.74, s2 = -0.62, c = [];
-  if (i > 0 && i < 1) {
-    let e2 = 108 * a;
-    c.push($m(`send.packet`, B + o * e2, B + s2 * e2, 10 * (1 - a * 0.55) * n, n * (1 - a * a)));
-  }
-  let l = F((r - 0.26) / 0.55, 0, 1), u = l * l * (0.4 + 0.6 * l);
-  if (i > 0 && l > 0 && l < 1) {
-    let e2 = 108 * u;
-    c.push($m(`send.streak`, B + o * e2, B + s2 * e2, 5 * (1 - u * 0.6) * n, n * 0.3 * (1 - u)));
-  }
-  let d = F((r - 0.18) / 0.3, 0, 1);
-  return d > 0 && d < 1 && c.push(eh(`send.launch`, 20 + 34 * I(d), 2.8 * (1 - d), n * (1 - d) * 0.8)), c;
-};
-var xh = (e, t) => {
-  let n = I(e), r = t.stateTime * 1e3, i = sh(Math.floor(r / Pm)), a = Um(r / Pm), o = F(a / 0.6, 0, 1), s2 = 1 - (1 - o) ** 3, c = Math.cos(i), l = Math.sin(i), u = 108 * (1 - s2), d = [];
-  if (o < 1) {
-    let e2 = 18 * Math.sin(o * Math.PI) * (1 - s2 * 0.7);
-    d.push($m(`receive.packet`, B + c * u - l * e2, B + l * u + c * e2, 3.5 + 6.5 * s2, n * F(o * 3.5, 0, 1) * (0.3 + 0.7 * s2)));
-  }
-  let f2 = F((a - 0.58) / 0.32, 0, 1);
-  return f2 > 0 && f2 < 1 && d.push(eh(`receive.absorb`, 20 + 26 * I(f2), 2.8 * (1 - f2), n * (1 - f2) * 0.8)), d;
-};
-var Sh = (e, t) => {
-  let n = I(e), r = t.stateTime * 1e3, i = [];
-  for (let e2 = 0; e2 < 2; e2++) {
-    let a = F((t.stateTime - (0.2 + e2 * 1.3)) / 0.9, 0, 1);
-    if (a <= 0) continue;
-    let o = 1 - (1 - a) ** 3, s2 = r * 1e-3 * 1.1 + e2 * Math.PI, c = B + 42 * Math.sin(s2), l = B + 21 * Math.cos(s2) + Math.sin(r * 3e-3 + e2) * 2, u = B - 120 + e2 * 30, d = B + 95;
-    i.push($m(`dock.${e2}`, u + (c - u) * o, d + (l - d) * o, (7 + 3 * o) * n, n * F(a * 4, 0, 1)));
-  }
-  return i;
-};
-var Ch = (e, t) => {
-  let n = t.stateTime * 1e3, r = lh(n), i = (r.rot - 90) * Math.PI / 180, a = Math.cos(i) * 68, o = Math.sin(i) * 68, s2 = B + (r.x + a) * e, c = B + (r.y + r.wig * 0.15 + o) * e, l = [th(`pencil.shaft`, Zm, `translate(${s2.toFixed(1)} ${c.toFixed(1)}) rotate(${(r.rot * e).toFixed(1)}) scale(${I(e).toFixed(3)}) translate(${-B} ${-B})`, F(e * 1.6 - 0.3, 0, 1))], u = fh(n);
-  return u.length >= 2 && l.push(nh(`pencil.ink`, ph(u), 6, F(e * 1.2, 0, 1))), l;
-};
-var wh = (e, t) => {
-  let n = t.stateTime, r = I(F(e * 1.1, 0, 1)), i = Math.exp(-(n % 2.2) * 5.5), a = Math.sin(n * 42) * 2.2 * i;
-  return [th(`bang.bar`, Qm, `translate(0 ${(-26 - (1 - r) * 70).toFixed(1)}) rotate(${a.toFixed(2)} ${B} ${(B - 74).toFixed(1)}) translate(${B} ${B}) scale(${F(e * 1.2, 0, 1).toFixed(3)}) translate(${-B} ${-B})`, F(e * 1.5 - 0.2, 0, 1))];
-};
-var Th = (e, t) => {
-  let n = 0.5 + 0.5 * Math.sin(t.stateTime * 1e3 * 16e-4);
-  return [$m(`standby.halo`, B, B, 26 + 7 * n, I(e) * (0.06 + 0.1 * n))];
-};
-var Eh = (e, t, n, r, i) => {
-  switch (e) {
-    case `dots`:
-      return mh(t, n, i);
-    case `orbit`:
-      return hh(t, n);
-    case `radar`:
-      return gh(t, n, r);
-    case `progress`:
-      return _h(t, n);
-    case `gather`:
-      return vh(t, n);
-    case `wave`:
-      return yh(t, n);
-    case `send`:
-      return bh(t, n);
-    case `receive`:
-      return xh(t, n);
-    case `dock`:
-      return Sh(t, n);
-    case `ball`:
-      return [];
-    case `pencil`:
-      return Ch(t, n);
-    case `bang`:
-      return wh(t, n);
-    case `standby`:
-      return Th(t, n);
-    default:
-      throw Error(`Unhandled case: ${String(e)}`);
-  }
-};
-function Dh(e, t) {
-  let { kind: n, isReducedMotion: r } = e, i = F(e.amount, 0, 1), a = F(e.swap, 0, 1), o = a < 0.999 ? e.outgoing : null, s2 = (e2) => e2 === n ? i * a : e2 === o ? i * (1 - a) : 0, c = (t2) => t2 === n ? e.clock : e.outgoingClock, l = F(i / xm, 0, 1), u = n !== `pencil` && o !== `pencil` ? Gm : a >= 0.999 ? Jm(n) : go(Jm(o), Jm(n), Un(a)), d = n ? wm[n] * a + (o ? wm[o] : wm[n]) * (1 - a) : 19, f2 = s2(`dots`), p = n === `dots` || o === `dots`, m = p ? ih(c(`dots`), 1, i, r) : rh, h = p ? 1 + (m.pop - 1) * (f2 / Math.max(i, 1e-3)) : 1, g = s2(`receive`);
-  if (g > 4e-3) {
-    let e2 = F((Um(c(`receive`).stateTime * 1e3 / Pm) - 0.58) / 0.34, 0, 1);
-    h *= 1 + 0.11 * Math.sin(e2 * Math.PI) * g;
-  }
-  let _ = s2(`send`);
-  if (_ > 4e-3) {
-    let e2 = Um(c(`send`).stateTime * 1e3 / Nm), t2 = e2 < 0.18 ? -0.06 * Math.sin(e2 / 0.18 * Math.PI) : 0, n2 = e2 >= 0.18 && e2 < 0.42 ? 0.05 * Math.sin((e2 - 0.18) / 0.24 * Math.PI) : 0;
-    h *= 1 + (t2 + n2) * _;
-  }
-  let v = s2(`bang`);
-  v > 4e-3 && (h *= 1 + 0.04 * Math.exp(-(c(`bang`).stateTime % 2.2) * 5.5) * v);
-  let y = 0, b = 0, x = 0, S = s2(`pencil`);
-  if (S > 4e-3) {
-    let e2 = lh(c(`pencil`).stateTime * 1e3);
-    y += e2.x * S, b += (e2.y + e2.wig * 0.5) * S, x += e2.rot * S;
-  }
-  v > 4e-3 && (b += 58 * v);
-  let C = s2(`ball`);
-  C > 4e-3 && (b += ch(c(`ball`).stateTime) * C);
-  let w = d / B * h, T = s2(`standby`), E2 = T > 0 ? (0.28 + 0.2 * Math.sin(c(`standby`).stateTime * 1e3 * 16e-4)) * T : 0, D = { scale: 1 - i + w * i, dx: y * i, dy: -m.lift * f2 + b * i, rotation: x * i, opacity: (1 - (1 - m.tone) * f2) * (1 - E2), round: Un(l), ring: u }, O = 1 - Gn(F((t - 44) / 90, 0, 1)), ee = n == null ? 1 : Tm[n], k = o ? Tm[o] : ee, te = 1 + (ee * a + k * (1 - a) - 1) * i * O, ne = [];
-  for (let e2 of [o, n]) {
-    if (e2 == null) continue;
-    let t2 = s2(e2);
-    t2 > 4e-3 && ne.push(...Eh(e2, t2, c(e2), d, r));
-  }
-  return { core: D, isFaceVisible: i < 0.5, zoom: te, parts: ne.filter((e2) => e2.opacity > 0) };
+  return Dh;
 }
 var Oh = Vf(192);
 var kh = Yf(96);
@@ -3403,12 +3132,12 @@ var Ah = 0.6;
 function jh(e, t, n) {
   return t === `sphere` ? nm({ ...e, body: t }, n) : bf({ ...e, body: t }, n);
 }
-function Mh(e, t, n = t) {
-  let r = e.bodies.map(({ body: n2, weight: r2 }) => ({ shape: jh(e, n2, t), weight: r2 })).sort((e2, t2) => t2.weight - e2.weight), i = r[0]?.shape.center ?? [t / 2, t / 2], a = r[0]?.shape.radius ?? 0, o = Uf([Oh, ...r.map(({ shape: e2 }) => Hf(Bf(e2), e2.center))]), s2 = Zf(r.map(({ shape: e2, weight: t2 }) => ({ outline: Wf(Bf(e2), e2.center, o), weight: t2 }))), c = e.morph == null ? null : Dh(e.morph, n), l = Xi * t / 2 / B, u = c?.core.round ?? 0;
+function Mh(e, t, c) {
+  let r = e.bodies.map(({ body: n2, weight: r2 }) => ({ shape: jh(e, n2, t), weight: r2 })).sort((e2, t2) => t2.weight - e2.weight), i = r[0]?.shape.center ?? [t / 2, t / 2], a = r[0]?.shape.radius ?? 0, o = Uf([Oh, ...r.map(({ shape: e2 }) => Hf(Bf(e2), e2.center))]), s2 = Zf(r.map(({ shape: e2, weight: t2 }) => ({ outline: Wf(Bf(e2), e2.center, o), weight: t2 }))), l = Xi * t / 2 / B, u = c?.core.round ?? 0;
   return { size: t, center: i, body: c == null || u === 0 ? s2 : Qf(s2, Fh(c, i, a, o), u), eyes: r.length === 1 ? r[0]?.shape.eyes ?? [] : Rh(r), painted: r.length === 1 ? r[0]?.shape.painted ?? [] : [], paintedOpacity: 1 - u, head: c == null || e.morph == null ? null : Ih(c, e.morph.amount, e.zoom, l), parts: c?.parts ?? [], markScale: l, zoom: c?.zoom ?? 1 };
 }
-function Nh(e, t, n, r, i = n, a = n) {
-  return Ph(Mh(e, n, i), t, r, a);
+function Nh(e, t, n, r, morph, extent = n) {
+  return Ph(Mh(e, n, morph), t, r, extent);
 }
 function Ph(e, t, n, r = e.size) {
   let { size: i, center: a } = e, o = Oa(t), s2 = tp(e.body), c = e.eyes.map(tp).join(``), l = [], u = [Y(`path`, { d: s2, fill: o })];
@@ -3478,11 +3207,30 @@ function Z(e, t = 2) {
   return String(Math.round(e * n) / n);
 }
 function Bh(e, t, n, r, i = {}) {
-  return cf(Vh(e, t, n, r, i));
+  // The low-level API also accepts proof, glow and legacy morph frames.
+  // Keep their renderers out of component and still-image bundles.
+  return cf(Vh(e, t, n, r, {
+    extent: i.extent,
+    morph: e.morph == null ? null : (morphRenderer ??= createMorphRenderer())(e.morph, i.displaySize ?? n),
+    meshProof: i.isProof === true ? cu : null,
+    sphereProof: i.isProof === true ? um : null,
+    meshGlow: e.glow == null ? null : Pf,
+    sphereGlow: e.glow == null ? null : lm
+  }));
+}
+export function renderAvatarFrame(frame: object, appearance: Appearance, size: number, id: string): string {
+  return cf(Vh(frame, appearance, size, id));
+}
+// A still frame never blends multiple bodies or emits animation overlays.
+export function renderStill(frame: object, appearance: Appearance, size: number, id: string): string {
+  return cf(singleBody(frame, appearance, size, id, {}));
+}
+function singleBody(e, t, n, r, i) {
+  return e.body === 'sphere' ? im(em(e, t, n, i), t, r, i.extent) : xf(yf(e, t, n, i), r, i.extent);
 }
 function Vh(e, t, n, r, i = {}) {
   let [a, ...o] = e.bodies;
-  return a == null || o.length > 0 || e.morph != null ? Nh(e, t, n, r, i.displaySize ?? n, i.extent) : a.body === `sphere` ? im(em({ ...e, body: a.body }, t, n, i), t, r, i.extent) : xf(yf({ ...e, body: a.body }, t, n, i), r, i.extent);
+  return a == null || o.length > 0 || e.morph != null ? Nh(e, t, n, r, i.morph, i.extent) : singleBody({ ...e, body: a.body }, t, n, r, i);
 }
 
 function registerCustomShape(name, options = {}) {
@@ -3494,9 +3242,8 @@ function registerCustomShape(name, options = {}) {
     scale = 1.2,
     eyeLayout = { width: 0.22, height: 0.48, gap: 0.5, shiftY: 0 }
   } = options;
-  registerExtrusionShape(name, options);
   ds[name] = typeof path === "function" ? path : () => path;
-  js[name] = () => Bs(scale, Ks(U(name)));
+  js[name] = (mesh) => Bs(mesh, scale, Ks(U(name)));
   Bc[name] = zc;
   Za[name] = {
     width: eyeLayout.width ?? 0.22,
@@ -3506,14 +3253,13 @@ function registerCustomShape(name, options = {}) {
   };
   fs.delete(name);
   Ms.delete(name);
+  el.delete(name);
   return name;
 }
 export { canonicalShape };
 export { computeGaze };
 export { createAppearance };
-import { createMotion } from "../motion/motion";
 export const officialShapes: string[] = zt;
-export { createMotion };
 
 export const renderSvgString: (
   frame: any,
@@ -3523,3 +3269,267 @@ export const renderSvgString: (
   options?: any
 ) => string = Bh;
 export { registerCustomShape };
+
+
+export function forgetInlineShape(name: string): void {
+  delete Za[name];
+  delete ds[name];
+  delete js[name];
+  delete Bc[name];
+  fs.delete(name);
+  Ms.delete(name);
+  el.delete(name);
+}
+
+export interface SvgNode {
+  tag: string;
+  attrs: Record<string, string | number>;
+  children: SvgNode[];
+}
+
+// Both the DOM and string renderers consume the same SVG tree.
+export const renderSvgTree: (frame: any, appearance: Appearance, size: number, id: string) => SvgNode = Vh;
+
+// Keep projection scales exact. Rounding them can change path winding across JS engines.
+// Named installers keep unused shape factories out of selective ESM builds.
+// A later import of the full catalog must not overwrite an existing registration.
+export function hasShape(name: string): boolean {
+  return name === 'sphere' || !!js[name] || (name === 'pumpkin' && !!pumpkinRenderer);
+}
+
+export function blob() { return 'blob' as const; }
+
+export function pebble() {
+  if (!js.pebble) {
+    ds.pebble = () => ts(108, 0.075, 1.1);
+    js.pebble = (mesh) => Rs(mesh, 1.2167999999999999, `pebble`);
+    Bc.pebble = { kind: `revolve` };
+  }
+  return 'pebble' as const;
+}
+
+export function bean() {
+  if (!js.bean) {
+    ds.bean = () => es(94, 112, 0.34, Math.PI);
+    js.bean = (mesh) => {
+      let e = ic(`bean`);
+      return { size: 1.17, silhouette: { kind: `solid`, samples: [], balls: e, isLoop: false, yawPeriod: null }, seat: Ws(`bean`, e) };
+    };
+    Bc.bean = { kind: `inscribedBalls` };
+  }
+  return 'bean' as const;
+}
+
+export function egg() {
+  if (!js.egg) {
+    ds.egg = () => Go(98, 113, 0.22);
+    js.egg = (mesh) => Rs(mesh, 1.17, `egg`);
+    Bc.egg = { kind: `revolve` };
+  }
+  return 'egg' as const;
+}
+
+export function squircle() {
+  if (!js.squircle) {
+    ds.squircle = () => Ro(107, 107, 3.2);
+    js.squircle = (mesh) => ({ size: 1.17, silhouette: Is(Js(`squircle`, 0.28, 0.11)), seat: { kind: `front`, faceZ: 0.28 } });
+    Bc.squircle = { kind: `roundedSlab`, halfDepth: 0.28, edge: 0.11 };
+  }
+  return 'squircle' as const;
+}
+
+export function tablet() {
+  if (!js.tablet) {
+    ds.tablet = () => zo(114, 74);
+    js.tablet = (mesh) => {
+      let { x0: e, x1: t, y0: n, y1: r } = qs(`tablet`), i = (t - e) / 2 / B, a = (r - n) / 2 / B, o = Math.max(0, i - a);
+      return { size: 1.3922999999999999, silhouette: { kind: `solid`, samples: [], balls: nc(`tablet`, `x`), isLoop: false, yawPeriod: null }, seat: { kind: `wrapX`, wrapR: a, wrapX0: -i + 0.02, wrapX1: i - 0.02, radiusAtX: (e2) => {
+        let t2 = Math.abs(e2) - o;
+        return t2 <= 0 ? a : Math.sqrt(Math.max(0, a * a - t2 * t2));
+      } } };
+    };
+    Bc.tablet = { kind: `pill`, axis: 0 };
+  }
+  return 'tablet' as const;
+}
+
+export function capsule() {
+  if (!js.capsule) {
+    ds.capsule = () => Bo(72, 113);
+    js.capsule = (mesh) => {
+      let e = nc(`capsule`, `y`), { y0: t, y1: n } = qs(`capsule`), r = -(n - B) / B, i = -(t - B) / B, { hx: a, hz: o } = rc(e);
+      return { size: 1.17, silhouette: { kind: `solid`, samples: [], balls: e, isLoop: false, yawPeriod: null }, seat: { kind: `wrap`, wrapR: Math.max(0.35, (a + o) * 0.5), wrapY0: r, wrapY1: i, eyeY: (r + i) * 0.5 } };
+    };
+    Bc.capsule = { kind: `pill`, axis: 1 };
+  }
+  return 'capsule' as const;
+}
+
+export function cylinder() {
+  if (!js.cylinder) {
+    ds.cylinder = () => Vo(94, 110, 48);
+    js.cylinder = (mesh) => zs(mesh, `cylinder`, (e, t) => (t + e) * 0.5);
+    Bc.cylinder = { kind: `revolve` };
+  }
+  return 'cylinder' as const;
+}
+
+export function hex() {
+  if (!js.hex) {
+    ds.hex = () => Io(114, 6, 20, Math.PI / 6);
+    js.hex = (mesh) => Bs(mesh, 1.2519, Ks(U(`hex`)));
+    Bc.hex = zc;
+  }
+  return 'hex' as const;
+}
+
+export function gem() {
+  if (!js.gem) {
+    ds.gem = () => Ro(112, 113, 1.5);
+    js.gem = (mesh) => Rs(mesh, 1.17, `gem`);
+    Bc.gem = { kind: `revolve` };
+  }
+  return 'gem' as const;
+}
+
+export function crystal() {
+  if (!js.crystal) {
+    js.crystal = (mesh) => ({ size: 1.3805999999999998, silhouette: Is(Ys()), seat: { kind: `front`, faceZ: Math.sqrt(3) / 2 * 0.64 } });
+    Bc.crystal = { kind: `crystal` };
+  }
+  return 'crystal' as const;
+}
+
+export function wedge() {
+  if (!js.wedge) {
+    js.wedge = (mesh) => {
+      let e = gs(60, 80), t = ms(e.path), [n, r] = e.spanAt(e.top + (e.bottom - e.top) * 0.5), i = -(e.top - B) / B, a = -(e.bottom - B) / B;
+      return { size: 1.3590719999999998, silhouette: Ls(Qs(t, mesh.revolutionSegments), mesh.revolutionSegments), seat: { kind: `wrap`, wrapR: Math.max(0.2, (r - n) / 2 / B), wrapY0: a, wrapY1: i, eyeY: i + (a - i) * 0.5, radiusAt: tc(t) } };
+    };
+    Bc.wedge = { kind: `revolve` };
+  }
+  return 'wedge' as const;
+}
+
+export function shield() {
+  if (!js.shield) {
+    ds.shield = () => Wo(98, 108, 30);
+    js.shield = (mesh) => Rs(mesh, 1.17, `shield`);
+    Bc.shield = { kind: `revolve` };
+  }
+  return 'shield' as const;
+}
+
+export function dome() {
+  if (!js.dome) {
+    ds.dome = () => Ho(114, 82, 26);
+    js.dome = (mesh) => Rs(mesh, 1.17, `dome`);
+    Bc.dome = { kind: `revolve` };
+  }
+  return 'dome' as const;
+}
+
+export function arch() {
+  if (!js.arch) {
+    ds.arch = () => Uo(76, 113, 42);
+    js.arch = (mesh) => zs(mesh, `arch`, (e, t) => e + (t - e) * 0.42);
+    Bc.arch = { kind: `revolve` };
+  }
+  return 'arch' as const;
+}
+
+export function cloud() {
+  if (!js.cloud) {
+    ds.cloud = () => Lo([[B - 62, B + 26, 56], [B + 62, B + 26, 54], [B, B + 34, 62], [B - 24, B - 30, 62], [B + 38, B - 26, 54]]);
+    js.cloud = (mesh) => Us(mesh, 1.3455, Ks(U(`cloud`, 1)), 0.72);
+    Bc.cloud = { kind: `loft`, depth: 0.72 };
+  }
+  return 'cloud' as const;
+}
+
+export function teardrop() {
+  if (!js.teardrop) {
+    js.teardrop = (mesh) => {
+      let e = hs(88, 48), t = ms(e.path), [n, r] = e.spanAt(e.top + (e.bottom - e.top) * 0.62), i = -(e.bottom - B) / B, a = -(e.top - B) / B;
+      return { size: 1.318122, silhouette: Ls(Qs(t, mesh.revolutionSegments), mesh.revolutionSegments), seat: { kind: `wrap`, wrapR: Math.max(0.2, (r - n) / 2 / B), wrapY0: i, wrapY1: a, eyeY: (i + a) * 0.5, radiusAt: tc(t) } };
+    };
+    Bc.teardrop = { kind: `revolve` };
+  }
+  return 'teardrop' as const;
+}
+
+export function leaf() {
+  if (!js.leaf) {
+    ds.leaf = () => $o(88, 113, 1.5);
+    js.leaf = (mesh) => Rs(mesh, 1.17, `leaf`);
+    Bc.leaf = { kind: `revolve` };
+  }
+  return 'leaf' as const;
+}
+
+export function square() {
+  if (!js.square) {
+    ds.square = () => qo(107, 28);
+    js.square = (mesh) => Bs(mesh, 1.0413, Ks(U(`square`)));
+    Bc.square = zc;
+  }
+  return 'square' as const;
+}
+
+export function flower() {
+  if (!js.starFlower) {
+    js.starFlower = (mesh) => Bs(mesh, 1.3922999999999999, oc());
+    Bc.starFlower = zc;
+  }
+  return 'flower' as const;
+}
+
+export function sparkle() {
+  if (!js.sparkle) {
+    ds.sparkle = sparklePath;
+    js.sparkle = (mesh) => Bs(mesh, 1.521, Ks(U(`sparkle`)));
+    Bc.sparkle = zc;
+  }
+  return 'sparkle' as const;
+}
+
+export function clover() {
+  if (!js.clover) {
+    ds.clover = () => Qo(38, 58);
+    js.clover = (mesh) => Bs(mesh, 1.0881, Ks(U(`clover`)));
+    Bc.clover = zc;
+  }
+  return 'clover' as const;
+}
+
+export function heart() {
+  if (!js.heartChubby) {
+    js.heartChubby = (mesh) => Us(mesh, 1.3571999999999997, Ao, 0.62);
+    Bc.heartChubby = { kind: `loft`, depth: 0.62 };
+  }
+  return 'heart' as const;
+}
+
+export function house() {
+  if (!js.house) {
+    ds.house = () => Jo(100, 110, 78, 29);
+    js.house = (mesh) => Bs(mesh, 1.17, Ks(U(`house`)));
+    Bc.house = zc;
+  }
+  return 'house' as const;
+}
+
+export function star() {
+  if (!js.star6) {
+    ds.star6 = () => STAR6_PATH;
+    js.star6 = (mesh) => Vs(1.4976, Ks(U(`star6`)), 0.3, 0.18);
+    Bc.star6 = { kind: `extrusion`, halfDepth: 0.3, bevel: 0.18 };
+  }
+  return 'star' as const;
+}
+
+let pumpkinRenderer: typeof renderPumpkin | undefined;
+export function pumpkin() {
+  pumpkinRenderer = renderPumpkin;
+  return 'pumpkin' as const;
+}

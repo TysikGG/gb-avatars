@@ -1,632 +1,298 @@
-# GB Avatars (gb-avatars) 🤖
+# GB Avatars
 
-> **High-Performance Procedural 3D Vector Avatar Engine & React Library.**  
-> Pure CPU mathematical SVG rasterization, dynamic perspective eye tracking, natural blinking, 9 facial expressions, 120Hz sub-stepped spring physics, dynamic runtime config, and extensible Custom Shape & Animation APIs.  
-> **Zero Canvas. Zero WebGL. 100% Scalable Vector Graphics.**
+Create expressive, animated SVG avatars in React or generate an SVG string in JavaScript. The renderer projects 3D geometry on the CPU. Only PNG export needs a browser canvas.
 
-👉 **[Live Demo](https://tysikgg.github.io/gb-avatars/)**
+## Install
 
-[![React](https://img.shields.io/badge/React-18%20%2F%2019-61dafb?logo=react&logoColor=black)](https://react.dev)
-[![TypeScript](https://img.shields.io/badge/TypeScript-100%25%20Strict-3178c6?logo=typescript&logoColor=white)](./src/core/types.ts)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
-[![Tests](https://img.shields.io/badge/Tests-2208%2B%20Passing-brightgreen)](./test/golden-master.test.ts)
-
----
-
-## ✨ Key Features
-
-- 📐 **Zero Canvas / Zero WebGL**: 100% pure SVG `<path>` rasterization computed analytically on the CPU. Ultra-crisp at any resolution (Retina, 4K, 8K), zero GPU context switching, instant DOM hydration, CSS-styleable, and inspectable.
-- 👁️ **Dynamic Perspective Eye Dilation**: When the avatar rotates in 3D, the eye closer to the camera expands while the receding eye contracts according to a non-linear power-law ratio $(s/c)^l$.
-- 🌐 **Geodesic Surface Projection & Horizon Clipping**: Eyes wrap smoothly along curved 3D surfaces in camera space and clip against the $Z \le 0$ horizon plane using great-circle arc clipping, preventing eyes from clipping backwards through the head.
-- ⚡ **120Hz Sub-Stepped Spring Physics**: Head tilts, gaze recovery, and pokes integrate via damped harmonic oscillators numerically evaluated at $120\,\text{Hz}$ ($\Delta t = 8.33\,\text{ms}$) to guarantee energy conservation and prevent numerical divergence.
-- 🎨 **26 Built-in 3D Shapes**:
-  - **13 Official Shapes**: `blob`, `cloud`, `square`, `sparkle`, `clover`, `heart`, `flower`, `teardrop`, `tablet`, `wedge`, `house`, `star`, `hex`.
-  - **13 Extended Shapes**: `pebble`, `bean`, `egg`, `squircle`, `capsule`, `cylinder`, `gem`, `crystal`, `shield`, `dome`, `arch`, `leaf`, `pumpkin`.
-- 🌈 **11 Curated Color Palettes**: `white`, `brown`, `red`, `orange`, `yellow`, `green`, `cyan`, `blue`, `violet`, `magenta`, and `gray`, plus arbitrary custom HEX/RGB/CSS colors with procedural dual-tone lighting.
-- 🎭 **9 Facial Expressions**: `neutral`, `happy`, `surprised`, `inspecting`, `sad`, `sleepy`, `squinted`, `calm`, and `confused`.
-- 💫 **13 Interactive Poke Animations**: `spin`, `bounce`, `nod`, `shake`, `wiggle`, `hop`, `tilt`, `dizzy`, `pulse`, `wave`, `recoil`, `groove`, and `celebrate`.
-- 👁️‍🗨️ **Organic Spontaneous Blinking**: Periodic randomized eyelid closing with smoothstep easing, peak hold, and elastic bounce reopening.
-- 🛠️ **Direct SVG & Custom Shape Extrusion**: Supply raw SVG strings, paths, or use `registerCustomShape` to extrude 2D vectors into full 3D beveled meshes with custom eye placement.
-- ⚙️ **Reactive Dynamic Engine Config**: 38 behavioral, temporal, and geometric parameters tunable in real-time via `updateEngineConfig()`.
-- 🧩 **Extensible Custom Animation Registry**: Register user-defined procedural 3D animations at runtime without altering engine internals.
-- 🔄 **Backward Compatibility**: `GbAvatar` and `Gravatar` aliases are exported for seamless drop-in replacement.
-
----
-
-## 🚀 Quick Start
-
-### Installation
-
-```bash
-# Using npm
-npm install gb-avatars
-
-# Using pnpm
-pnpm add gb-avatars
-
-# Using yarn
-yarn add gb-avatars
+```sh
+npm install gb-avatars@^2
 ```
 
-*(React 18 or 19 is a peer dependency)*
+React components require React and React DOM 18 or 19. The core and motion catalog work independently of React. All entry points provide ESM, CommonJS and TypeScript declarations.
 
-### Basic React Usage
+| Import | Use |
+| --- | --- |
+| `gb-avatars` or `gb-avatars/react` | Interactive Avatar, hooks, provider, static component and core exports |
+| `gb-avatars/core` | SVG generation, motion, animation definitions, state recipes and geometry |
+| `gb-avatars/static` | Hook-free StaticAvatar for React Server Components |
+| `gb-avatars/motions` | Optional catalog of 38 movements and createMotionPreset |
+| `gb-avatars/seed` | Generate a deterministic appearance without React or the renderer |
+| `gb-avatars/svg` | Render one SVG with all shapes and initial state poses, without a player |
+| `gb-avatars/shapes` | Named installers for selective builds |
+| `gb-avatars/lite` | Render a portrait without state clips, register custom shapes |
+| `gb-avatars/lite/static` | StaticAvatar with selected shapes, expressions and gaze |
+| `gb-avatars/lite/react` | Interactive Avatar with selected shapes and the complete player |
+
+## First avatar
 
 ```tsx
-import React from 'react';
-import { Avatar } from 'gb-avatars';
+import { Avatar } from 'gb-avatars'
 
-export function UserProfile() {
-  return (
-    <Avatar
-      shape="sparkle"
-      color="#00C972"
-      size={140}
-      isFollowingPointer
-      interactive
-    />
-  );
+export function Assistant() {
+  return <Avatar seed="assistant-42" size={128} state="listening"
+    isFollowingPointer pokeOnClick="wave" aria-label="Wave hello" />
 }
 ```
 
-> **Note**: For backward compatibility, `import { GbAvatar, Gravatar } from 'gb-avatars'` are exported as aliases for `Avatar`.
+Without a seed, each avatar starts as the same green Sparkle with black eyes. String and numeric seeds select a repeatable appearance. Explicit shape, color, eye color and eye spacing take precedence. Seeds are for visual variety and can collide. The original seed palette stays fixed at 26 shapes so existing identities remain stable. Pick any of the 40 shapes explicitly using `ALL_BUILTIN_SHAPES`.
 
----
+## Smaller bundles
 
-## 📖 Component API
+Existing imports keep the full shape catalog. For just a stable appearance, import the generator directly.
 
-### `<Avatar />`
+```ts
+import { generateAvatar } from 'gb-avatars/seed'
 
-| Prop | Type | Default | Description |
-|---|---|---|---|
-| `shape` | `BuiltinShape \| string` | `'sparkle'` | 3D shape name, custom registered shape ID, or raw SVG markup/path. |
-| `svg` | `string \| SVGElement` | `null` | Optional direct SVG icon markup to parse and extrude into a 3D avatar. |
-| `scale` | `number` | `1.2` | 3D model scale factor for custom SVG shapes. |
-| `eyeGap` | `number` | `0.48` | Distance between the left and right eyes. |
-| `eyeShiftY` | `number` | `0` | Vertical offset of the eyes along the face surface. |
-| `color` | `string` | `'#00C972'` | Primary body color (hex, rgb, or named CSS color). |
-| `eyeColor` | `string` | `'#000000'` | Eye contour and pupil color. |
-| `size` | `number` | `120` | Canvas width and height in pixels. |
-| `expression` | `Expression` | `'neutral'` | Facial expression (`neutral`, `happy`, `surprised`, `inspecting`, `sad`, `sleepy`, `squinted`, `calm`, `confused`). |
-| `isFollowingPointer` | `boolean` | `false` | When true, avatar gaze dynamically tracks cursor movement across the window. |
-| `lookAt` | `[number, number] \| null` | `null` | Explicit manual normalized gaze `[x, y]` in range `[-1, 1]` ($+y$ is up). |
-| `isStatic` | `boolean` | `false` | When true, renders a single static resting frame without starting a `requestAnimationFrame` loop. Ideal for lists and avatar thumbnails. |
-| `autoBlink` | `boolean` | `true` | Enables spontaneous natural eyelid blinking. |
-| `interactive` | `boolean` | `true` | When true, clicking triggers poke animations. |
-| `pokeOnClick` | `PokeType \| string \| false` | `'spin'` | Animation triggered on click (`spin`, `bounce`, `nod`, `shake`, etc., or `false` to disable). |
-| `onPoke` | `(type: string) => void` | `undefined` | Callback fired when a poke animation starts. |
-| `className` | `string` | `''` | CSS class name applied to container element. |
-| `style` | `React.CSSProperties` | `{}` | Inline CSS styling applied to container element. |
+export const appearance = generateAvatar('account-42')
+```
 
----
-
-### Imperative Ref Handle (`AvatarHandle`)
-
-Control avatar state, trigger animations, or query the motion engine imperatively:
+For a limited palette, call a named installer once at module scope. Each installer returns its public shape name and can be called repeatedly. Use the same imports on the server and client.
 
 ```tsx
-import React, { useRef } from 'react';
-import { Avatar, AvatarHandle } from 'gb-avatars';
+import { Avatar } from 'gb-avatars/lite/react'
+import { bunny } from 'gb-avatars/shapes'
 
-export function InteractiveBot() {
-  const avatarRef = useRef<AvatarHandle>(null);
-
-  return (
-    <div>
-      <Avatar ref={avatarRef} shape="clover" color="#1084FE" size={160} />
-
-      <div style={{ display: 'flex', gap: '8px', marginTop: '12px' }}>
-        <button onClick={() => avatarRef.current?.poke('spin')}>💫 Spin</button>
-        <button onClick={() => avatarRef.current?.poke('bounce')}>🏀 Bounce</button>
-        <button onClick={() => avatarRef.current?.poke('nod')}>👇 Nod</button>
-        <button onClick={() => avatarRef.current?.blink()}>👁️ Blink</button>
-        <button onClick={() => avatarRef.current?.setExpression('happy')}>😊 Happy</button>
-        <button onClick={() => avatarRef.current?.setGaze([0.7, -0.3])}>👀 Look</button>
-        <button onClick={() => avatarRef.current?.resetGaze()}>🔄 Reset Gaze</button>
-      </div>
-    </div>
-  );
+const shape = bunny()
+export function Listener() {
+  return <Avatar shape={shape} state="listening" size={96} />
 }
 ```
 
----
+```ts
+import { generateSVG } from 'gb-avatars/lite'
+import { heart } from 'gb-avatars/shapes'
 
-## 🪝 React Hooks
+export const badge = generateSVG({ shape: heart(), expression: 'happy', size: 96 })
+```
 
-### `useAvatarGaze`
+Lite includes Blob and Sparkle. An unavailable name falls back to the seeded shape when installed, otherwise to Sparkle. Set an explicit installed shape when using a seed for colors and eye spacing. Registration is shared within a module format. Importing the full catalog in the same application can make more shapes available.
 
-Allows any component or UI element to compute normalized avatar gaze coordinates from window mouse or touch events:
+The two lightweight portrait renderers (`lite` and `lite/static`) accept the usual appearance, expression, configuration and gaze options. To include a `state` pose use `gb-avatars/svg` or `gb-avatars/static`. The interactive Lite component supports states and animations. Use named ESM imports with a tree-shaking bundler for smaller downloads. Native imports and CommonJS can load additional definitions.
+
+## Server rendering and export
+
+```ts
+import { generateAvatar } from 'gb-avatars/seed'
+import { generateSVG } from 'gb-avatars/svg'
+
+const options = generateAvatar('assistant-42')
+export const svg = generateSVG({ ...options, size: 256, idPrefix: 'profile-42' })
+```
+
+`generateAvatar` returns the input seed when supplied, shape, color and eyeColor. `generateSVG` returns a complete SVG string. Use distinct, stable ID prefixes if identical inline SVGs share a document. The interactive component uses React's useId by default. Pass the same initial props and configuration on server and client.
 
 ```tsx
-import { useAvatarGaze } from 'gb-avatars';
+import { StaticAvatar } from 'gb-avatars/static'
 
-function CustomGazeTracker() {
-  const { gaze, containerRef } = useAvatarGaze({
-    invertY: true,
-    smooth: true,
-    decayBase: 0.86
-  });
-
-  return (
-    <div ref={containerRef}>
-      <p>Current Gaze: X={gaze[0].toFixed(2)}, Y={gaze[1].toFixed(2)}</p>
-    </div>
-  );
+export function Badge() {
+  return <StaticAvatar shape="bunny" size={48} idPrefix="account-badge" aria-label="Account" />
 }
 ```
 
-### `useEngineConfig`
+On the server, `generateSVG` and `StaticAvatar` reuse identical SVGs across renders. The cache holds up to 256 entries per module instance. Inline SVG paths bypass it. Use `cache: false` or `<StaticAvatar cache={false} />` for one-off renders or when you want to avoid retaining output between requests. Browser caching is opt-in with `cache: true`. Call `clearSVGCache()` from `gb-avatars/svg` or `gb-avatars/lite` to empty the shared cache.
 
-Subscribes to live engine configuration changes for dynamic UI studio controls:
+StaticAvatar wraps an SVG in a span. It is hidden from assistive technology unless labeled. For interactive React, call the ref to save the **current pose**.
 
 ```tsx
-import { useEngineConfig, updateEngineConfig } from 'gb-avatars';
+import { useRef } from 'react'
+import { Avatar, type AvatarHandle } from 'gb-avatars'
 
-function GazeRangeControl() {
-  const config = useEngineConfig();
-
-  return (
-    <div>
-      <label>Yaw Limit: {config.gaze.maxYawDeg}°</label>
-      <input
-        type="range"
-        min="10"
-        max="45"
-        value={config.gaze.maxYawDeg}
-        onChange={(e) => updateEngineConfig({
-          gaze: { maxYawDeg: Number(e.target.value) }
-        })}
-      />
-    </div>
-  );
+export function Exportable() {
+  const ref = useRef<AvatarHandle>(null)
+  return <>
+    <Avatar ref={ref} shape="cloud" />
+    <button onClick={() => ref.current?.download('pose.svg')}>Save SVG</button>
+    <button onClick={() => ref.current?.download('pose.png', { size: 512 })}>Save PNG</button>
+  </>
 }
 ```
 
----
+`toSVG()` returns a string. `toPNG({ size })` resolves to a Blob, defaulting to the avatar size. PNG dimensions must be 1–8192 pixels. `download(filename, options)` selects PNG by extension and otherwise saves SVG. Export uses the avatar frame without studio controls, background or preview magnification.
 
-## 🛠️ Custom Shapes & Direct SVG Extrusion
+## Activity, expression and reaction
 
-### 1. Direct SVG String or Element
-
-Pass raw SVG markup directly into `<Avatar shape={...} />`:
+Use **state** for an ongoing task, **expression** for a face and **react** for a short response. For example, an assistant can keep coding with a curious face, celebrate a successful test, then resume coding.
 
 ```tsx
-<Avatar
-  shape={`<svg viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>`}
-  color="#FF263C"
-  size={140}
-/>
+import { useRef } from 'react'
+import { Avatar, useAgentAvatar, type AvatarHandle } from 'gb-avatars'
+
+export function Agent() {
+  const agent = useAgentAvatar({ initialState: 'coding' })
+  const ref = useRef<AvatarHandle>(null)
+  return <>
+    <Avatar {...agent.avatarProps} ref={ref} expression="curious" />
+    <button onClick={() => agent.setState('searching', { revertAfterMs: 2000 })}>
+      Search
+    </button>
+    <button onClick={() => ref.current?.react('success')}>Tests passed</button>
+  </>
+}
 ```
 
-### 2. Registering Named 3D Extruded Shapes
+Spread `avatarProps` to synchronize automatic state changes and replay repeated requests. `setState` restarts a repeated state, `resetState()` returns to initialState (default idle). The hook accepts `autoRevertDelay` in milliseconds and `onStateChange(next, previous)`. A new request replaces the outstanding timer. A timed state returns to initialState. A reaction returns to the underlying activity and face.
 
-Register a custom vector silhouette once with custom scale and eye layout:
+- Common states include idle, listening, thinking, searching, reading, working, coding, streaming, waiting and sleeping. Use showcase and turntable for presentation. `RECIPES_STATES` lists all 53 compatible identifiers. Some legacy recipes share motion.
+- Use `expression="auto"` to release a manual face. `EXPRESSIONS` contains 14 faces, including neutral, happy, curious and sleepy.
+- `react()` accepts success, failure, celebrate, laugh, approve, reject, alert or excited. A new reaction supersedes the active one.
+- `poke()` layers movement over the activity. The built-ins are intro, spin, bounce, nod, shake, wiggle, hop, tilt, dizzy, pulse, wave, recoil, groove and celebrate. A celebrate poke is a movement. A celebrate reaction also changes the face.
 
-```typescript
-import { registerCustomShape, Avatar } from 'gb-avatars';
+## Motion presets and custom animations
 
-// Register a 3D Diamond Gem
-registerCustomShape('diamond', {
-  path: 'M 114.27 15 L 213.54 114.27 L 114.27 213.54 L 15 114.27 Z',
-  scale: 1.25,
-  eyeLayout: {
-    width: 0.22,
-    height: 0.45,
-    gap: 0.50,
-    shiftY: 0.05
-  }
-});
+```tsx
+import { Avatar } from 'gb-avatars'
+import { createMotionPreset, motionPresets } from 'gb-avatars/motions'
 
-// Now use it anywhere by name:
-<Avatar shape="diamond" color="#9159FE" />
+const move = createMotionPreset('phase-shift', { speed: 1.5, intensity: 0.9 })
+export const choices = motionPresets.map(({ id, name, family }) => ({ id, name, family }))
+export function Performer() {
+  return <Avatar shape="frog" pokeOnClick={move} />
+}
 ```
 
----
+Speed must be positive and intensity nonnegative. Both default to 1. Each catalog entry includes its original duration in seconds and a suggested expression. Pass the resulting object directly to poke or pokeOnClick.
 
-## 🎬 Custom 3D Procedural Animations
+```ts
+import { defineAnimation, createMotion, registerAnimation } from 'gb-avatars/core'
 
-Register user-defined procedural animation trajectories that seamlessly blend into the avatar's physics:
-
-```typescript
-import { registerAnimation, Avatar } from 'gb-avatars';
-
-// Register a 3D Backflip animation
-registerAnimation('backflip', {
-  duration: 0.85,
-  label: 'Backflip',
-  evaluate: (progress: number) => ({
-    pitch: -360 * progress,
-    lift: Math.sin(Math.PI * progress) * 0.5,
-    squash: [
-      1 - 0.25 * Math.sin(Math.PI * progress),
-      1 + 0.25 * Math.sin(Math.PI * progress)
-    ]
-  })
-});
-
-// Trigger via click prop or imperative ref:
-<Avatar pokeOnClick="backflip" />
+export const glance = defineAnimation({
+  name: 'glance',
+  duration: 1.2,
+  keyframes: [
+    { at: 0.25, expression: 'curious', gaze: [0.8, 0.2], roll: 9 },
+    { at: 0.45, lids: 0 },
+    { at: 0.5, lids: 1, lift: 0.15, easing: 'easeOut' },
+    { at: 0.6, lids: 0 },
+    { at: 0.9, expression: 'auto' }
+  ]
+})
+const motion = createMotion({ body: 'sparkle' })
+motion.poke(glance)
+registerAnimation('shared-glance', glance)
 ```
 
----
+`defineAnimation` creates an independent animation. Register only when other callers should look it up by name. Durations use seconds. Use strictly increasing `at` fractions from 0 to 1. Numeric tracks interpolate independently and return to rest at missing endpoints. Easing applies into each keyframe and supports linear, easeIn, easeOut, easeInOut (default) and step.
 
-## ⚙️ Dynamic Engine Configuration Reference
+| Track | Meaning |
+| --- | --- |
+| shift, lift | Model units, positive right and up |
+| pitch, yaw, roll | Rotation in degrees |
+| zoom, squash | Positive multiplier and [width, height] multipliers |
+| gaze | [x, y] from −1 to 1, positive right and up |
+| lids | 0 open through 1 closed |
+| expression | Face held until the next expression, auto or playback end |
 
-Every constant in the engine (except fundamental mathematical invariants like $\pi$) is fully reactive and configurable at runtime without re-mounting or restarting the avatar.
+During overlapping movements, translations and angles add, scales multiply and the latest supplied face track wins. Temporary reactions take precedence over custom face tracks. Supply an evaluate function instead of keyframes for procedural motion.
 
-### Complete Parameters Reference Table
+```ts
+import { createMotion, defineAnimation, getAvatarAppearance, renderSvgString } from 'gb-avatars/core'
 
-The configuration is organized into 5 categories: `physics`, `gaze`, `motion`, `eyes`, and `mesh`.
-
-#### 1. `physics` (`PhysicsConfig`)
-
-| Parameter | Type | Default | Description |
-|---|---|---|---|
-| `springSubStepDt` | `number` | `0.008333` (`1/120`) | Substep delta time (in seconds) for numerical spring oscillator integration ($120\,\text{Hz}$). Prevents energy divergence. |
-| `decayBase` | `number` | `0.86` | Exponential decay base $\beta$ for frame-rate independent pointer gaze smoothing. |
-| `referenceDt` | `number` | `0.016667` (`1/60`) | Timestep reference denominator (in seconds) for exponential smoothing curves ($60\,\text{Hz}$). |
-| `bodyBlendSpeed` | `number` | `10` | Angular stiffness frequency ($\text{rad/s}$) for morph transitions between 3D shapes. |
-| `bodyBlendDamping` | `number` | `1.0` | Damping ratio $\zeta$ for body blend transitions ($1.0$ = critically damped, zero overshoot). |
-
-#### 2. `gaze` (`GazeConfig`)
-
-| Parameter | Type | Default | Description |
-|---|---|---|---|
-| `gazeFactor` | `number` | `0.55` | Global weight factor controlling head orientation reaction to normalized pointer coordinates. |
-| `defaultGazeScale` | `number` | `0.5` | Divisor factor applied to container bounding box radius when normalizing pointer coordinates. |
-| `maxPitchDeg` | `number` | `19` | Maximum vertical pitch tilt angle (degrees) for extruded and non-sphere bodies. |
-| `maxYawDeg` | `number` | `26` | Maximum horizontal yaw turn angle (degrees) for extruded and non-sphere bodies. |
-| `maxPitchDegSphere` | `number` | `14` | Maximum vertical pitch tilt angle (degrees) for spherical bodies. |
-| `maxYawDegSphere` | `number` | `18` | Maximum horizontal yaw turn angle (degrees) for spherical bodies. |
-| `shiftX` | `number` | `0.07` | Horizontal head center translation offset factor during yaw turns (non-sphere). |
-| `shiftY` | `number` | `0.055` | Vertical head center translation offset factor during pitch tilts (non-sphere). |
-| `shiftXSphere` | `number` | `0.03` | Horizontal head center translation offset factor during yaw turns (sphere). |
-| `shiftYSphere` | `number` | `0.024` | Vertical head center translation offset factor during pitch tilts (sphere). |
-
-#### 3. `motion` (`MotionConfig`)
-
-| Parameter | Type | Default | Description |
-|---|---|---|---|
-| `defaultZoom` | `number` | `0.6` | Default baseline camera perspective zoom scale factor. |
-| `minZoom` | `number` | `0.25` | Minimum allowable camera zoom boundary. |
-| `maxZoom` | `number` | `2.5` | Maximum allowable camera zoom boundary. |
-| `maxStepDt` | `number` | `0.1` | Maximum simulation timestep (in seconds) clamped per frame to prevent simulation runaway on lag spikes. |
-| `blinkDuration` | `number` | `0.26` | Total eyelid blink duration in seconds (closing, holding, reopening). |
-| `blinkBounce` | `number` | `1.06` | Elastic overshoot bounce multiplier when eyelids snap open. |
-| `morphDuration` | `number` | `0.28` | Duration in seconds of facial expression morph transitions. |
-| `lidMorphDuration` | `number` | `0.35` | Duration in seconds for expression transitions crossing through an eyelid blink. |
-| `bridgeDuration` | `number` | `0.35` | Duration in seconds for animation clip cross-fade interpolation. |
-| `lookTransitionDuration` | `number` | `0.5` | Duration in seconds for interpolating to new lookAt target coordinates. |
-| `settleEpsilon` | `number` | `0.001` | Velocity magnitude threshold under which avatar motion state enters idle/settled resting mode. |
-
-#### 4. `eyes` (`EyesConfig`)
-
-| Parameter | Type | Default | Description |
-|---|---|---|---|
-| `baseEyeGap` | `number` | `0.64` | Baseline horizontal separation distance between left and right eyes. |
-| `eyeShiftY` | `number` | `0.0` | Baseline vertical shift offset for eye placement across the face surface ($+y$ moves eyes down). |
-| `baseEyeWidth` | `number` | `0.22` | Baseline width radius of an individual eye oval contour. |
-| `baseEyeHeight` | `number` | `0.48` | Baseline height radius of an individual eye oval contour. |
-| `eyeLoopPoints` | `number` | `64` | Discretization resolution point count for generating analytical eye perimeter loops. |
-
-#### 5. `mesh` (`MeshConfig`)
-
-| Parameter | Type | Default | Description |
-|---|---|---|---|
-| `defaultScale` | `number` | `1.2` | Baseline 3D model scale factor for custom extruded SVG silhouettes. |
-| `defaultHalfDepth` | `number` | `0.36` | Half-depth thickness along $Z$-axis for 3D extruded bodies. |
-| `defaultBevel` | `number` | `0.22` | Bevel curvature radius along extruded boundary edges. |
-| `bevelSteps` | `number` | `4` | Number of subdivision steps for generating smooth curved bevel transitions. |
-| `revolutionSegments` | `number` | `64` | Angular polygon segment count for revolving symmetrical 3D bodies. |
-| `loftPower` | `number` | `0.72` | Non-linear heightfield interpolation exponent for front/back dome lofting. |
-| `projectedRadiusFactor` | `number` | `0.30508` | Screen radius projection multiplier factor ($0.36 / 1.18$). |
-
----
-
-### Custom Config Examples
-
-#### 1. Applying a Custom Configuration (`updateEngineConfig`)
-
-Pass any subset of nested keys to update the engine in real-time. Unspecified keys remain at their current or default values:
-
-```typescript
-import { updateEngineConfig } from 'gb-avatars';
-
-// Apply custom physics, wider gaze range, and chunky 3D bevels
-updateEngineConfig({
-  physics: {
-    decayBase: 0.92,          // Silky, extra-smooth pointer following
-    springSubStepDt: 1 / 240  // Ultra-fine 240Hz physics integration
-  },
-  gaze: {
-    maxYawDeg: 35,            // Wider horizontal turn angle
-    maxPitchDeg: 24           // Wider vertical nod angle
-  },
-  eyes: {
-    baseEyeGap: 0.52,         // Bring eyes closer together
-    eyeShiftY: 0.04           // Slightly lower eye placement
-  },
-  mesh: {
-    defaultBevel: 0.30        // Chunky rounded 3D bevel
-  }
-});
+const hop = defineAnimation({
+  name: 'hop-once', duration: 0.8,
+  evaluate: p => ({ lift: 0.4 * Math.sin(Math.PI * p) })
+})
+const motion = createMotion({ body: 'sparkle', state: 'working' })
+motion.poke(hop)
+motion.advance(1 / 60)
+export const frame = renderSvgString(motion.frame(), getAvatarAppearance('green'), 160, 'work')
 ```
 
-#### 2. Reading Current Config & Inspecting Delta Diffs
+For manual playback, advance by elapsed seconds in small steps and render each frame. Use `resolveShape` to map public shape names to engine body IDs. The motion instance also supports setBody, setGaze, setExpression, blink and cancelPokes.
 
-```typescript
-import { getEngineConfig, getConfigDiff } from 'gb-avatars';
+## Avatar reference
 
-// Read current active configuration:
-const current = getEngineConfig();
-console.log('Current eye gap:', current.eyes.baseEyeGap);
+| Props | Defaults and behavior |
+| --- | --- |
+| shape, svg, seed | Shape name, SVG text, path or browser SVGElement. Explicit svg wins. |
+| size, color, eyeColor | 120 px, #00C972, #000000 without a seed. Body colors accept palette IDs or CSS colors. |
+| scale, eyeGap, eyeShiftY | Custom SVG scale and per-avatar eye placement |
+| state, stateRevision, expression | Optional activity, replay counter (0), auto face |
+| isFollowingPointer, lookAt | Pointer following off. A manual [x, y] target takes priority. Pass null to release it. |
+| autoBlink, interactive, pokeOnClick | true, true, spin. Pass false to pokeOnClick to disable the default action. |
+| performance, fps | auto. A positive fps overrides the active frame cap. |
+| pauseWhenHidden, pauseWhenOffscreen | Both true. Resuming skips time spent paused. |
+| reducedMotion, isStatic | system respects the OS. Use always or never to override. isStatic defaults to false. |
+| decorative, aria-label | Decorative avatars are hidden. Give interactive avatars an action label. Enter and Space activate them. |
+| config, idPrefix, className, style | Local engine settings, SVG IDs and host styling. Standard div attributes are forwarded. |
 
-// Get only the keys that differ from factory defaults (clean delta):
-const diff = getConfigDiff();
-console.log('Modified settings:', diff);
+Callbacks include onReady(motion), onStateChange(next, previous), onReactionEnd(type), onAnimationStart(name), onAnimationEnd(name), onPoke(name), onBlink(), onSettled() and onClick(event). The ref also exposes blink, poke, react, getState, setState, setExpression, setGaze, resetGaze and getMotion. In frozen mode prefer changing props for a new still frame.
+
+### Pointer tracking and configuration
+
+```tsx
+import { useRef } from 'react'
+import { Avatar, AvatarProvider, useAvatarGaze, useEngineConfig } from 'gb-avatars'
+
+export function Card() {
+  const box = useRef<HTMLDivElement>(null)
+  const gaze = useAvatarGaze(box, { global: false })
+  const { config, updateConfig, resetConfig } = useEngineConfig()
+  return <div ref={box}>
+    <AvatarProvider config={{ motion: { defaultZoom: 0.7 } }}>
+      <Avatar lookAt={gaze} config={{ eyes: { baseEyeGap: 0.56 } }} />
+    </AvatarProvider>
+    <button onClick={() => updateConfig({ motion: { blinkDuration: 0.4 } })}>
+      Blink duration {config.motion.blinkDuration}s
+    </button>
+    <button onClick={() => resetConfig('motion')}>Reset timing</button>
+  </div>
+}
 ```
 
-#### 3. Resetting Configuration (`resetEngineConfig`)
+`useAvatarGaze(ref, options)` returns a pair or null. Options default to enabled, global pointer tracking and gazeScale 0.5. For a single avatar, isFollowingPointer is usually enough.
 
-```typescript
-import { resetEngineConfig } from 'gb-avatars';
+The hook returns config, defaults, diff, updateConfig and resetConfig. Core equivalents include getEngineConfig, DEFAULT_ENGINE_CONFIG, getConfigDiff, updateEngineConfig, resetEngineConfig and subscribeEngineConfig. Global settings and registries are shared within a module instance. Use local config for request-specific server rendering. Local overrides take precedence over nested providers and global defaults.
 
-// Reset only the gaze category back to factory defaults:
-resetEngineConfig('gaze');
+### Custom contours
 
-// Reset the entire engine configuration to factory defaults:
-resetEngineConfig();
+```ts
+import { generateSVG, registerCustomShape } from 'gb-avatars/core'
+
+const path = 'M 50 0 L 95 70 L 50 100 L 5 70 Z'
+registerCustomShape('kite', { path, scale: 1.1, eyeLayout: { gap: 0.45 } })
+export const kite = generateSVG({ shape: 'kite' })
+export const inline = generateSVG({ svg: path, eyeGap: 0.45 })
 ```
 
----
+Use one closed silhouette. Simplify compound paths, transforms and arcs before export. Built-in shapes have deterministic sampling across Node and browsers. Single custom contours using M, L, H, V, C, Q and Z also share a sampler. Arcs, shorthand curves and compound paths may use native browser sampling. For reproducible custom contours, normalize once with `normalizeSvgPathToMotionLab(path, { deterministic: true })` and supply the resulting engine coordinates via a registered path function on both sides.
 
-## 🔬 Technical Architecture & Mathematical Foundations
+## Studio
 
-GB Avatars executes a complete real-time 3D vector graphics pipeline on the CPU, emitting valid, self-contained SVG strings on every frame. Below is the detailed mathematical formulation of each subsystem.
+| Tab | Workflow |
+| --- | --- |
+| Avatar | Filter the shape collection, pick a color, try a seed or load a custom SVG. |
+| Behavior | Choose activity, expression or temporary reaction. Play a sequence or a presentation. |
+| Motion | Preview the library or create your own animation in the keyframe editor. |
+| Settings | Tune gaze, physics, timing, eyes and geometry. Reset a section or copy the configuration. |
 
-```
-+-------------------------------------------------------------------------+
-|                              INPUT LAYER                                |
-|        Pointer (x, y)   *   Expression State   *   Poke Trajectory       |
-+-------------------------------------------------------------------------+
-                                    |
-                                    v
-+-------------------------------------------------------------------------+
-|                             PHYSICS ENGINE                              |
-|   120Hz Sub-Stepped Harmonic Oscillators: d²x/dt² + 2ζω dx/dt + ω²x = 0 |
-|   Frame-rate Independent Exponential Smoothing: ΔG = (G_t - G) * (1-β^k)|
-+-------------------------------------------------------------------------+
-                                    |
-                                    v
-+-------------------------------------------------------------------------+
-|                             ROTATION & SO(3)                            |
-|   Euler angles (p, y, r) -> Unit Quaternion q = [w, x, y, z]            |
-|   Orthonormal Camera Basis: [M (forward), C (right), T (up)] in R³      |
-+-------------------------------------------------------------------------+
-                                    |
-                                    v
-+-------------------------------------------------------------------------+
-|                         GEOMETRY & 3D PROJECTION                        |
-|   - QuickHull 3D Mesh: Front Face + Bevel Contour + Back Face Extrusion |
-|   - Dynamic Perspective Eye Dilation: Scale = (s/c)^l                   |
-|   - Exponential Coordinates: P_surf = cos(l) M + (sin(l)/l)(x T + y C)  |
-|   - Horizon Arc Clipping: Analytical Great-Circle Intersection at Z = 0 |
-+-------------------------------------------------------------------------+
-                                    |
-                                    v
-+-------------------------------------------------------------------------+
-|                        ANALYTICAL SVG RASTERIZER                        |
-|   - 2D Cubic Bézier Decomposition: [p0, p1, p2, p3]                     |
-|   - Dual-Tone Dual Linear & Radial Gradient Lighting                    |
-|   - Clean SVG String Serialization: <svg><path fill-rule="evenodd" ...  |
-+-------------------------------------------------------------------------+
-```
+The code panel selects the React Lite entry and imports the installer for the current shape, including one chosen by seed. Regenerate the snippet when changing the shape or seed. For arbitrary runtime seeds, use the full catalog. Static mode exports `StaticAvatar`. Static React and JavaScript snippets use the full still renderer when a state sets the pose. Library presets include a playback example.
 
-### 1. Pointer Normalization & Gaze Estimation
+In the keyframe editor, seek and adjust a slider to set a key. Drag markers or use Left and Right to move by 1%, holding Shift for 5%. Neighbors cannot cross. Use Clear face key to remove the face tracks at the cursor. The zoom buttons affect only the preview. The current draft is saved locally when storage is available.
 
-Given screen bounding rectangle dimensions $(w, h)$ and pointer coordinates $(x, y)$, normalized gaze coordinates $(G_x, G_y) \in [-1, 1]^2$ are derived using the avatar radius $r$:
+Save JSON exports the editor project. Import JSON accepts this format with a name up to 48 characters, a duration of 0.2–10 seconds, whole percentage key times and values within the sliders' ranges. Files are limited to 128 KiB. Invalid imports leave the draft intact. Undo / redo restores the previous edit. Avatar presets, library settings and JavaScript functions are separate formats.
 
-$$r = \max(w, 1) \cdot \text{scale}$$
+## Upgrading from 1.1
 
-$$G_x = \text{clamp}\left(\frac{x - c_x}{r}, -1, 1\right), \quad G_y = \text{clamp}\left(-\frac{y - c_y}{r}, -1, 1\right)$$
+Existing imports of Avatar, GbAvatar and Gravatar from gb-avatars or gb-avatars/react remain available, including their prop and handle aliases. If a JavaScript project relied on React exports from gb-avatars/core in 1.1, move those imports to gb-avatars/react. The core entry now loads without React. Use the same module format for registration and playback because ESM and CommonJS have separate registries. Keep using named pokes and registered shapes. To upgrade to 2.0 incrementally, try a static SVG first, then add activity, face or custom movement as needed. Legacy state identifiers remain available for compatibility. The studio offers a smaller set of distinct actions.
 
-*(Notice $G_y$ is inverted such that $+1$ represents looking upward).*
+The auto mode caps active playback at 60 FPS and checks settled motion at up to 12 FPS. Quality uses the display cadence. Balanced and eco cap at 30 and 15 FPS. Static disables animation. For long lists, prefer StaticAvatar or pause offscreen items.
 
-To guarantee buttery motion across variable refresh rates ($60\text{Hz}, 120\text{Hz}, 144\text{Hz}, 240\text{Hz}$), gaze is smoothed using frame-rate independent exponential decay:
+## Development
 
-$$\beta = 0.86, \quad \Delta t_{\text{ref}} = \frac{1}{60}\,\text{s}$$
-
-$$\text{blend} = 1 - \beta^{\frac{\Delta t}{\Delta t_{\text{ref}}}}$$
-
-$$G_{t} \leftarrow G_{t-1} + (G_{\text{target}} - G_{t-1}) \cdot \text{blend}$$
-
----
-
-### 2. SO(3) Rotations & Quaternions
-
-Head orientation is governed by Euler angles $(\text{pitch}, \text{yaw}, \text{roll})$ converted to a unit quaternion $\mathbf{q} \in \mathbb{H}$ to eliminate gimbal lock:
-
-$$\mathbf{q} = \begin{bmatrix} w \\ x \\ y \\ z \end{bmatrix} = \begin{bmatrix}
-\cos\frac{p}{2}\cos\frac{y}{2}\cos\frac{r}{2} + \sin\frac{p}{2}\sin\frac{y}{2}\sin\frac{r}{2} \\
-\sin\frac{p}{2}\cos\frac{y}{2}\cos\frac{r}{2} - \cos\frac{p}{2}\sin\frac{y}{2}\sin\frac{r}{2} \\
-\cos\frac{p}{2}\sin\frac{y}{2}\cos\frac{r}{2} + \sin\frac{p}{2}\cos\frac{y}{2}\sin\frac{r}{2} \\
-\cos\frac{p}{2}\cos\frac{y}{2}\sin\frac{r}{2} - \sin\frac{p}{2}\sin\frac{y}{2}\cos\frac{r}{2}
-\end{bmatrix}$$
-
-From $\mathbf{q}$, the $3 \times 3$ orthonormal camera frame matrix is extracted:
-
-$$\mathbf{R} = \begin{bmatrix} \mathbf{M} & \mathbf{C} & \mathbf{T} \end{bmatrix}$$
-
-Where:
-- $\mathbf{M} \in \mathbb{R}^3$: Major forward gaze vector (normal to face).
-- $\mathbf{C} \in \mathbb{R}^3$: Co-tangent right vector.
-- $\mathbf{T} \in \mathbb{R}^3$: Tangent up vector.
-
----
-
-### 3. 120Hz Sub-Stepped Spring Oscillators
-
-Physical reactions (bounces, head nods, pokes) are modeled by continuous damped harmonic oscillator differential equations:
-
-$$\ddot{x} + 2\zeta\omega \dot{x} + \omega^2 (x - x_{\text{target}}) = 0$$
-
-Where $\omega$ is natural angular frequency and $\zeta$ is damping ratio.
-
-To prevent numerical energy explosion when frame times fluctuate (e.g. background tab switching), the engine runs a numerical sub-stepping loop with fixed $\Delta t_{\text{sub}} = 1/120\,\text{s} \approx 8.33\,\text{ms}$:
-
-$$v_{t+\Delta t} = v_t + \left(-2\zeta\omega v_t - \omega^2 (x_t - x_{\text{target}})\right) \Delta t_{\text{sub}}$$
-
-$$x_{t+\Delta t} = x_t + v_{t+\Delta t} \Delta t_{\text{sub}}$$
-
----
-
-### 4. Dynamic Perspective Eye Dilation
-
-A defining visual characteristic of the engine is perspective disparity: as the avatar turns left or right, the eye facing the observer dilates while the eye turned away contracts.
-
-This is governed by an empirical power-law ratio parameterized by standard eye scale constants $s = 0.54$, $c = 0.36$, and yaw limit angle $X_r = 20^\circ$:
-
-$$l = \frac{1 + \text{clamp}(\text{yaw} / X_r, -1, 1)}{2} \in [0, 1]$$
-
-$$\text{scale}_{\text{left}} = \left(\frac{c}{s}\right)^l, \quad \text{scale}_{\text{right}} = \left(\frac{s}{c}\right)^l$$
-
-*At maximum yaw turn, the near eye grows by factor $\times 1.5$ while the far eye shrinks to factor $\times 0.67$, creating pronounced 3D volumetric depth without any 3D perspective camera matrix.*
-
----
-
-### 5. Geodesic Surface Projection & Horizon Arc Clipping
-
-Eyes are not flat 2D decals; they are geodesically mapped onto the curved surface manifold using exponential map coordinates on the unit sphere $S^2$:
-
-$$l = \sqrt{x^2 + y^2}, \quad m = \begin{cases} \frac{\sin(l)}{l} & l > 10^{-12} \\ 1 & l \le 10^{-12} \end{cases}, \quad h = \cos(l)$$
-
-$$\mathbf{P}_{\text{surface}} = h \cdot \mathbf{M} + m \cdot (x \cdot \mathbf{T} + y \cdot \mathbf{C})$$
-
-**Horizon Clipping**: If any vertex of an eye polygon rotates behind the silhouette horizon plane ($Z_{\text{camera}} \le 0$), it is analytically clipped against the great circle horizon arc:
-
-$$\mathbf{P}_{\text{horizon}} = \frac{\mathbf{P} - (\mathbf{P} \cdot \mathbf{M})\mathbf{M}}{\|\mathbf{P} - (\mathbf{P} \cdot \mathbf{M})\mathbf{M}\|}$$
-
-The resulting clipped polygon is dissolved and converted into a continuous SVG path, guaranteeing that eyes never glitch or penetrate backward through the head.
-
----
-
-### 6. QuickHull 3D Mesh Extrusion & Beveling
-
-For custom shapes or SVG paths, the engine generates full 3D geometry in memory:
-1. **Contour Extraction**: The 2D path is discretized into $N$ boundary vertices.
-2. **Bevel Loop Construction**: A concentric offset boundary is computed by displacing vertices along their vertex normals by bevel radius $b$.
-3. **Face Construction**:
-   - Front cap polygon at $+Z$.
-   - Bevel quad strip bridging cap to bevel ring.
-   - Side extrusion quad strip extending from front bevel to back bevel at $-Z$.
-   - Back cap polygon at $-Z$.
-4. **3D QuickHull**: A 3D convex hull algorithm triangulates non-convex geometries and generates continuous front/back boundary loops.
-
----
-
-### 7. Natural Eyelid Blinking Mechanics
-
-Eyelid state $y_{\text{lid}} \in [0.03, 1.0]$ scales vertical eye coordinates directly in the projection kernel:
-
-$$y_{\text{projected}} = y \cdot y_{\text{lid}}$$
-
-During an organic blink:
-1. **Closing Phase**: Uses non-linear smoothstep cubic interpolation: $y_{\text{lid}}(t) = 1 - 0.97 \cdot (3t^2 - 2t^3)$.
-2. **Peak Hold**: Clamps at minimum slit height $y_{\text{lid}} = 0.03$ for $35\,\text{ms}$.
-3. **Reopening Bounce**: Uses an elastic overshoot curve reaching $y_{\text{lid}} = 1.06$ before settling back to $1.00$.
-
----
-
-## 📁 Repository Structure
-
-```
-gb-avatars/
-├── .github/
-│   └── workflows/
-│       └── deploy.yml         # GitHub Actions: Automated CI & GitHub Pages deploy
-├── src/
-│   ├── index.ts               # Root library entry point (exports React & Core)
-│   ├── core/                  # Pure Vector Engine (zero-dependency ESM)
-│   │   ├── engine.ts          # Microkernel facade
-│   │   ├── types.ts           # Strict TypeScript interfaces & types
-│   │   ├── config.ts          # Reactive dynamic configuration registry (38 parameters)
-│   │   ├── shapes.ts          # 26 shape catalog & SVG normalizer
-│   │   ├── colors.ts          # 11 color palettes & procedural dual-tone lighting
-│   │   ├── expressions.ts     # 9 facial expressions & poke kinematics
-│   │   ├── math/              # Vectors, Quaternions, Bézier curves, Easing
-│   │   ├── physics/           # 120Hz sub-stepped springs, gaze smoothing, pokes
-│   │   ├── geometry/          # Contours, horizon clipping, extrusion, tables
-│   │   ├── animations/        # Custom animation registry & 13 built-in presets
-│   │   ├── mesh/              # 3D models & QuickHull extrusion
-│   │   └── rasterizer/        # Analytical 3D-to-SVG vector serialization
-│   ├── react/                 # React 18/19 Library
-│   │   ├── Avatar.tsx         # Primary <Avatar /> component (aliases: GbAvatar, Gravatar)
-│   │   ├── useAvatarGaze.ts   # Pointer tracking hook
-│   │   ├── useEngineConfig.ts # Reactive config subscription hook
-│   │   └── index.ts           # React package exports
-│   ├── demo/                  # Interactive Playground Studio (not part of library)
-│   │   ├── AvatarPicker.tsx   # Demo shape and color picker
-│   │   ├── ConfigStudio.tsx   # Real-time engine parameter hot-reloading studio
-│   │   ├── CustomShapeStudio.tsx # Custom SVG icon live visualizer
-│   │   ├── TelemetryHUD.tsx   # Real-time Euler angles & gaze telemetry
-│   │   └── CodeSnippet.tsx    # Live React code generator with config diffs
-│   ├── App.tsx                # Playground application
-│   └── main.tsx               # Playground entry point
-├── test/                      # Comprehensive Test Suites
-│   ├── engine.test.ts         # Essential engine & SVG rendering verification
-│   ├── golden-master.test.ts  # 2,208+ assertion mathematical invariant checks
-│   ├── modules.test.ts        # Modular sub-system unit tests
-│   ├── custom-animations.test.ts # Animation registry & lifecycle tests
-│   └── config.test.ts         # Dynamic config delta & hot-reload tests
-├── package.json               # Dual ESM/CJS packaging config
-├── tsconfig.json              # Strict TypeScript settings
-├── vite.config.ts             # Playground bundler config
-└── vite.config.lib.ts         # Dual ESM/CommonJS library bundler config
-```
-
----
-
-## 🧪 Testing & Verification
-
-The engine is protected by **5 independent test suites** with over **2,200 assertive checks**, guaranteeing mathematical precision and regression protection:
-
-```bash
-# Run complete test suite:
+```sh
+npm ci
+npm run dev
 npm test
-
-# Run TypeScript typecheck:
-npm run typecheck
-
-# Build interactive playground:
-npm run build:pages
-
-# Build production library bundle (ESM + CJS + Types):
-npm run build:lib
+npm run verify:preview
+npm run size
+npx playwright install chromium firefox webkit
+npm run test:matrix
+npm run bench
+npm run bench:ssr
 ```
 
-All 5 test suites pass with 100% green:
-- `engine.test.ts`: Renders all 26 shapes, 11 colors, 9 expressions, and custom 3D SVGs.
-- `golden-master.test.ts`: Verifies 2,208 mathematical invariants, quaternion orientations, and eyelid dynamics.
-- `modules.test.ts`: Unit tests for vectors, quaternions, spring sub-stepping, and horizon clipping.
-- `custom-animations.test.ts`: Verifies dynamic registration and trajectory evaluation.
-- `config.test.ts`: Verifies real-time config updates, delta diff computation, and subscriber notifications.
+Verification builds the package and standalone studio, checks package exports, runs the README examples through TypeScript, checks 110 visual samples and exercises the UI in Chrome. The matrix compares built-in shapes, a custom contour and fallback shapes to Node and tests React hydration. Run `npm run size` after building the library to measure the npm archive and minified browser imports with React excluded. Run benchmarks on an idle machine after building. See [rendering and engine settings](docs/architecture.md) for units, defaults and measurement details.
 
----
+## Attribution and license
 
-## 🧭 Origin & Attribution
-
-This engine was created through clean-room reverse engineering and mathematical reconstruction of the procedural vector avatar system featured in **Grok Bot** (`x.ai`). 
-
-By decompiling, formalizing, and generalizing its underlying geometric projection principles, **GB Avatars** extracts the proprietary vector rasterization techniques into an independent, modular, open-source microkernel architecture. It expands the original foundation with:
-- Fully decoupled, zero-dependency mathematical sub-modules.
-- 120Hz sub-stepped mass-spring-damper physics with exponential smoothing.
-- QuickHull 3D convex hull extrusion from arbitrary 2D vector contours.
-- Dynamic runtime configuration system with real-time parameter hot-reloading.
-- Pluggable Custom Shape & Procedural Animation registries.
-- First-class React 18/19 `<Avatar />` component, hooks, and interactive studio playground.
-
----
-
-## 📜 License
-
-MIT License. Open-source and free for personal and commercial projects.
+The original project credits the procedural avatar system in Grok Bot (x.ai) as the reference for its geometry and animation research. See the [MIT license](LICENSE).

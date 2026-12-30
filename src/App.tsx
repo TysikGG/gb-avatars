@@ -1,114 +1,180 @@
 import React, { useState, useRef } from 'react';
-import { Avatar } from './react/Avatar';
+import { Avatar, useReducedMotion } from './react/Avatar';
 import { AvatarPicker } from './demo/AvatarPicker';
 import { useAvatarGaze } from './react/useAvatarGaze';
-import { EXPRESSIONS } from './core/expressions';
+import { BehaviorPanel } from './demo/BehaviorPanel';
+import { MotionLibrary, useMotionLibrary } from './demo/MotionLibrary';
 import { TelemetryHUD } from './demo/TelemetryHUD';
 import { CustomShapeStudio } from './demo/CustomShapeStudio';
+import { useTimingPreview } from './demo/useTimingPreview';
 import { ConfigStudio } from './demo/ConfigStudio';
 import { CodeSnippet } from './demo/CodeSnippet';
-import { AvatarHandle, PokeType, Expression, AgentState } from './core/types';
-import { LIFECYCLE_GROUPS } from './core/index';
+import { generateAvatar, updateEngineConfig, type PerformanceMode, type AvatarHandle, type Reaction } from './core';
+import { useAgentAvatar, useEngineConfig } from './react';
+import { AnimationBuilder, readAnimation } from './demo/AnimationBuilder';
+import { Timeline } from './demo/Timeline';
+import { readPreset } from './demo/preset';
+
+const sections = [
+  { title: 'Avatar', pages: { picker: 'Shapes & color', studio: 'Custom SVG' } },
+  { title: 'Behavior', pages: { behavior: 'States & reactions', timeline: 'Sequence' } },
+  { title: 'Motion', pages: { library: 'Library', animate: 'Keyframe editor' } },
+  { title: 'Settings', pages: { config: 'Engine' } }
+] as const;
+type Page = 'picker' | 'studio' | 'behavior' | 'timeline' | 'library' | 'animate' | 'config';
+
+function initialPage(): Page {
+  const { hash, search } = window.location;
+  if (hash === '#studio' || search.includes('studio')) return 'studio';
+  if (hash === '#config' || search.includes('config')) return 'config';
+  if (hash === '#animate') return 'animate';
+  if (hash === '#indev' || hash === '#motion') return 'library';
+  return 'picker';
+}
+
+const initial = readPreset();
+if (initial.config) updateEngineConfig(initial.config);
 
 export function App() {
-  const [shape, setShape] = useState<string>('sparkle');
-  const [color, setColor] = useState<string>('#00C972');
-  const [eyeColor, setEyeColor] = useState<string>('#000000');
-  const [expression, setExpression] = useState<Expression>('neutral');
-  const [agentState, setAgentState] = useState<AgentState>('idle');
-  const [activeGroupIndex, setActiveGroupIndex] = useState<number>(0);
-  const [activeTab, setActiveTab] = useState<'picker' | 'studio' | 'config'>(() =>
-    typeof window !== 'undefined' &&
-    (window.location.hash === '#studio' || window.location.search.includes('studio'))
-      ? 'studio'
-      : typeof window !== 'undefined' &&
-        (window.location.hash === '#config' || window.location.search.includes('config'))
-        ? 'config'
-        : 'picker'
-  );
+  const [seed, setSeed] = useState(String(initial.seed ?? ''));
+  const [selectedShape, setShape] = useState(initial.shape);
+  const [selectedColor, setColor] = useState(initial.color as string | undefined);
+  const generated = generateAvatar(seed || undefined);
+  const shape = selectedShape ?? generated.shape;
+  const color = selectedColor ?? generated.color;
+  const [expression, setExpression] = useState(initial.expression ?? 'auto');
+  const [reaction, setReaction] = useState<Reaction>();
+  const { state: agentState, setState: setAgentState, avatarProps } = useAgentAvatar({ initialState: initial.state });
+  const [mode, setMode] = useState<PerformanceMode>('auto');
+  const [message, setMessage] = useState('');
+  const { diff } = useEngineConfig();
+  const reduced = useReducedMotion('system');
+  const [allowMotion, setAllowMotion] = useState(false);
+  const frozen = reduced && !allowMotion;
+  const options = { seed: seed || undefined, shape: selectedShape, color: selectedColor, state: agentState,
+    expression, size: 192, config: diff ?? undefined };
 
+  async function share() {
+    const hash = new URLSearchParams({ avatar: JSON.stringify(options) }).toString();
+    location.hash = hash;
+    try {
+      await navigator.clipboard.writeText(location.href);
+      setMessage(location.protocol === 'file:' ? 'Local link copied. Share the fragment after # with another copy of this build.' : 'Preset link copied');
+    } catch { setMessage('Copy the preset link from your address bar.'); }
+  }
+
+  const [activeTab, setActiveTab] = useState<Page>(initialPage);
+  const section = sections.find(group => activeTab in group.pages)!;
+  const library = activeTab === 'library';
+  const editing = activeTab === 'animate';
+  const [previewHost, setPreviewHost] = useState<HTMLElement | null>(null);
+  const [draft, setDraft] = useState(readAnimation);
   const heroRef = useRef<AvatarHandle>(null);
+  const timing = useTimingPreview(heroRef, activeTab === 'config', frozen || mode === 'static');
   const heroHostRef = useRef<HTMLDivElement>(null);
 
   // Track pointer gaze for telemetry
   const liveGaze = useAvatarGaze(heroHostRef, {
-    enabled: true,
+    enabled: activeTab === 'config',
     global: true,
     gazeScale: 0.5
   });
 
-  const handlePoke = (type: PokeType) => {
-    if (heroRef.current) {
-      heroRef.current.poke(type);
-    }
-  };
+  const lab = useMotionLibrary(heroRef, library && !frozen);
+  const selectState = React.useCallback((id: string) => {
+    timing.show();
+    const current = heroRef.current;
+    if (current?.getState() === id) current.setState(id);
+    else setAgentState(id);
+  }, [setAgentState]);
 
-  const handleBlink = () => {
-    if (heroRef.current) {
-      heroRef.current.blink();
-    }
-  };
-
+  const heroOptions = library ? { ...options, state: undefined, size: 260, expression: expression === 'auto' ? lab.item.expression : expression }
+    : timing.label ? { ...options, state: undefined, expression: 'neutral' as const }
+    : { ...options, ...avatarProps };
   return (
     <div className="app-container">
       {/* Header */}
       <header className="header">
         <h1 className="title">GB Avatars</h1>
-        <div className="tags">
-          <span className="tag">Pure SVG Math</span>
-          <span className="tag">Zero Canvas / WebGL</span>
-          <span className="tag">Dynamic Perspective Eyes</span>
-          <span className="tag">Custom Shape API</span>
-        </div>
+        <p className="subtitle">SVG avatar studio · React &amp; JavaScript</p>
       </header>
 
-      {/* Main Avatar Stage */}
+      <aside ref={setPreviewHost} className="preview-column">
+      {!editing && <>
       <div className="stage-card">
         <div
           ref={heroHostRef}
           className="avatar-stage"
-          title="Click to spin the bot!"
+          title={library ? 'Replay movement' : 'Click to spin'}
         >
           <Avatar
             ref={heroRef}
-            shape={shape}
-            color={color}
-            eyeColor={eyeColor}
-            size={160}
-            state={agentState}
-            expression={expression}
-            isFollowingPointer
+            key={library ? 'library' : timing.label ?? 'studio'}
+            autoBlink={!timing.label}
+            {...heroOptions}
+            performance={library ? lab.paused ? 'static' : 'auto' : mode}
+            reducedMotion={allowMotion ? 'never' : 'system'}
+            onAnimationEnd={lab.onEnd}
+            onReady={() => { setReaction(undefined); if (library && !lab.paused && !lab.ended) lab.start(); }}
+            onReactionEnd={() => setReaction(undefined)}
+            aria-label={library ? 'Replay movement' : 'Spin avatar'}
+            onClick={library && !frozen ? () => lab.play(lab.index) : undefined}
+            isFollowingPointer={!library && !timing.label && !['turntable', 'showcase', 'sleeping'].includes(agentState)}
             interactive
-            pokeOnClick="spin"
+            pokeOnClick={library ? false : 'spin'}
           />
         </div>
 
-        {/* Tab Switcher: Official Picker vs Custom Studio vs Engine Tuning */}
-        <div className="tab-buttons">
-          <button
-            type="button"
-            className={`tab-btn ${activeTab === 'picker' ? 'active' : ''}`}
-            onClick={() => setActiveTab('picker')}
-          >
-            🎨 Shape & Color
-          </button>
-          <button
-            type="button"
-            className={`tab-btn ${activeTab === 'studio' ? 'active' : ''}`}
-            onClick={() => setActiveTab('studio')}
-          >
-            ✨ Custom Studio
-          </button>
-          <button
-            type="button"
-            className={`tab-btn ${activeTab === 'config' ? 'active' : ''}`}
-            onClick={() => setActiveTab('config')}
-          >
-            ⚙️ Engine Tuning
-          </button>
+        <div className="tool-row">
+          <span className="live-state" aria-live="polite">{library ? lab.item.name : timing.label ?? reaction ?? agentState}</span>
+          {timing.label && <button className="chip-btn" onClick={() => timing.show()}>Exit preview</button>}
+          {!library && <select aria-label="Performance" value={mode} onChange={e => setMode(e.target.value as PerformanceMode)}>
+            {['auto', 'quality', 'balanced', 'eco', 'static'].map(value => <option key={value} value={value}>{value === 'auto' ? 'Auto FPS' : value.charAt(0).toUpperCase() + value.slice(1)}</option>)}
+          </select>}
         </div>
+        <div className="tool-row">
+          <input aria-label="Seed" placeholder="Optional seed" value={seed} onChange={e => {
+            setSeed(e.target.value); setShape(undefined); setColor(undefined); if (activeTab === 'studio') setActiveTab('picker');
+          }} />
+          <button className="chip-btn" onClick={() => {
+            setSeed(''); setShape(undefined); setColor(undefined); if (activeTab === 'studio') setActiveTab('picker');
+          }}>Reset look</button>
+        </div>
+        <div className="tool-row">
+          {['SVG', 'PNG'].map(format => <button key={format} className="chip-btn"
+            onClick={() => heroRef.current?.download('avatar.' + format.toLowerCase(), { size: 512 })
+              .catch(() => setMessage('Could not export ' + format))}>Save {format}</button>)}
+          {!library && <button className="chip-btn active" onClick={share}>Share</button>}
+        </div>
+        {reduced && <button className="chip-btn" onClick={() => setAllowMotion(!allowMotion)}>
+          {allowMotion ? 'Restore reduced motion' : 'Enable motion in preview'}</button>}
+        {message && <small role="status">{message}</small>}
+      </div>
+      {library ? <CodeSnippet key="motion" options={heroOptions}
+        preset={{ id: lab.item.id, speed: lab.speed, intensity: lab.strength }} /> : <CodeSnippet options={options} still={mode === 'static'} />}
+      </>}
+      </aside>
+      <main className="studio-column">
+      <div className="stage-card">
+        <nav className="tab-buttons" aria-label="Studio">
+          {sections.map(group => <button key={group.title} className={`tab-btn ${group === section ? 'active' : ''}`}
+            aria-pressed={group === section} onClick={() => {
+              if (group !== section) setActiveTab(Object.keys(group.pages)[0] as Page);
+            }}>{group.title}</button>)}
+        </nav>
+        {activeTab !== 'config' && <nav className="subnav" aria-label={section.title}>
+          {Object.entries(section.pages).map(([id, label]) => <button key={id} aria-pressed={activeTab === id}
+            onClick={() => setActiveTab(id as Page)}>{label}</button>)}
+        </nav>}
+        {activeTab === 'behavior' && <BehaviorPanel state={agentState} selectState={selectState}
+          expression={expression} setExpression={setExpression} reaction={reaction}
+          react={type => { heroRef.current?.react(type); setReaction(type); }}
+          blink={() => heroRef.current?.blink()} frozen={frozen || mode === 'static'} />}
+        {editing && previewHost && <AnimationBuilder host={previewHost} options={options} draft={draft}
+          change={setDraft} frozen={frozen} enable={() => setAllowMotion(true)} />}
+        {library && (frozen ? <p className="subtitle">Your system has reduced motion enabled. Use the preview control to play movements.</p> : <MotionLibrary lab={lab} />)}
+        {activeTab === 'timeline' && <Timeline onState={selectState} />}
 
-        {/* Tab 1: Shape & Color Picker */}
         {activeTab === 'picker' && (
           <AvatarPicker
             shape={shape}
@@ -118,213 +184,21 @@ export function App() {
           />
         )}
 
-        {/* Tab 2: Custom Shape Studio (Screenshots 2 & 3 removed) */}
         {activeTab === 'studio' && (
           <CustomShapeStudio
-            onSvgChange={(svgStr) => {
-              setShape(svgStr);
-            }}
+            initialSvg={/^\s*(<|[Mm]\s*[\d.-])/.test(shape) ? shape : undefined}
+            onSvgChange={setShape}
           />
         )}
 
-        {/* Tab 3: Dynamic Engine Config Studio */}
-        {activeTab === 'config' && <ConfigStudio />}
+        {activeTab === 'config' && <ConfigStudio preview={timing.show} />}
       </div>
 
-      {/* Expressions & Poke Actions */}
-      <div className="controls-card">
-        {/* Agent Lifecycle States (53 States in 5 Groups) */}
-        <div>
-          <div className="section-title" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span>🤖 Agent Lifecycle States (53 States)</span>
-            <span style={{ fontSize: '0.8rem', opacity: 0.7, fontWeight: 400 }}>
-              Active: <strong>{agentState}</strong>
-            </span>
-          </div>
-
-          {/* Group category tabs */}
-          <div style={{ display: 'flex', gap: '8px', marginBottom: '10px', flexWrap: 'wrap' }}>
-            {LIFECYCLE_GROUPS.map((grp, idx) => (
-              <button
-                key={grp.label}
-                type="button"
-                onClick={() => setActiveGroupIndex(idx)}
-                style={{
-                  background: activeGroupIndex === idx ? 'rgba(255, 255, 255, 0.15)' : 'rgba(255, 255, 255, 0.04)',
-                  color: activeGroupIndex === idx ? '#fff' : '#9aa0a6',
-                  border: activeGroupIndex === idx ? '1px solid rgba(255, 255, 255, 0.3)' : '1px solid transparent',
-                  borderRadius: '8px',
-                  padding: '4px 10px',
-                  fontSize: '0.78rem',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  transition: 'all 0.15s ease'
-                }}
-              >
-                {grp.label} ({grp.states.length})
-              </button>
-            ))}
-          </div>
-
-          {/* State chips */}
-          <div className="chips-group" style={{ maxHeight: '160px', overflowY: 'auto', padding: '2px' }}>
-            {LIFECYCLE_GROUPS[activeGroupIndex]?.states.map((st) => (
-              <button
-                key={st}
-                type="button"
-                className={`chip-btn ${agentState === st ? 'active' : ''}`}
-                onClick={() => {
-                  setAgentState(st);
-                  if (heroRef.current) {
-                    heroRef.current.setState(st);
-                  }
-                }}
-              >
-                {st}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Expressions */}
-        <div>
-          <div className="section-title">Facial Expressions Override (9 Expressions)</div>
-          <div className="chips-group">
-            {EXPRESSIONS.map((expr) => (
-              <button
-                key={expr}
-                type="button"
-                className={`chip-btn ${expression === expr ? 'active' : ''}`}
-                onClick={() => setExpression(expr)}
-              >
-                {expr.charAt(0).toUpperCase() + expr.slice(1)}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Poke Triggers */}
-        <div>
-          <div className="section-title">Animations & Triggers (13 3D Physics Animations)</div>
-          <div className="chips-group">
-            <button
-              type="button"
-              className="chip-btn action"
-              onClick={() => handlePoke('spin')}
-            >
-              💫 Spin
-            </button>
-            <button
-              type="button"
-              className="chip-btn action"
-              onClick={() => handlePoke('bounce')}
-            >
-              🏀 Bounce
-            </button>
-            <button
-              type="button"
-              className="chip-btn action"
-              onClick={() => handlePoke('nod')}
-            >
-              👇 Nod
-            </button>
-            <button
-              type="button"
-              className="chip-btn action"
-              onClick={() => handlePoke('wave')}
-            >
-              👋 Wave
-            </button>
-            <button
-              type="button"
-              className="chip-btn action"
-              onClick={() => handlePoke('hop')}
-            >
-              🐰 Hop
-            </button>
-            <button
-              type="button"
-              className="chip-btn action"
-              onClick={() => handlePoke('wiggle')}
-            >
-              🍮 Wiggle
-            </button>
-            <button
-              type="button"
-              className="chip-btn action"
-              onClick={() => handlePoke('shake')}
-            >
-              🙅 Shake
-            </button>
-            <button
-              type="button"
-              className="chip-btn action"
-              onClick={() => handlePoke('tilt')}
-            >
-              🤔 Tilt
-            </button>
-            <button
-              type="button"
-              className="chip-btn action"
-              onClick={() => handlePoke('pulse')}
-            >
-              💓 Pulse
-            </button>
-            <button
-              type="button"
-              className="chip-btn action"
-              onClick={() => handlePoke('groove')}
-            >
-              🎶 Groove
-            </button>
-            <button
-              type="button"
-              className="chip-btn action"
-              onClick={() => handlePoke('dizzy')}
-            >
-              🌀 Dizzy
-            </button>
-            <button
-              type="button"
-              className="chip-btn action"
-              onClick={() => handlePoke('recoil')}
-            >
-              ⚡ Recoil
-            </button>
-            <button
-              type="button"
-              className="chip-btn action"
-              onClick={() => handlePoke('celebrate')}
-            >
-              🎉 Celebrate
-            </button>
-            <button
-              type="button"
-              className="chip-btn action"
-              onClick={handleBlink}
-            >
-              👁️ Blink
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Live Telemetry HUD */}
-      <TelemetryHUD
-        gaze={liveGaze}
-        shape={shape}
-        color={color}
-        expression={expression}
-      />
-
-      {/* React Code Snippet */}
-      <CodeSnippet
-        shape={shape}
-        color={color}
-        eyeColor={eyeColor}
-        expression={expression}
-        state={agentState}
-      />
+      {activeTab === 'config' && <details className="controls-card diagnostics">
+        <summary>Live diagnostics</summary>
+        <TelemetryHUD gaze={liveGaze} shape={shape} color={color} expression={expression} />
+      </details>}
+      </main>
     </div>
   );
 }

@@ -7,5 +7,6 @@
     "rootDir": "./src",
     "outDir": "./lib"
   },
-  "include": ["src/index.ts", "src/react/**/*", "src/core/**/*"]
+  "include": ["src/index.ts", "src/static.tsx", "src/core/index.ts", "src/core/animations/motions.ts",
+    "src/lite/index.ts", "src/lite/react.ts", "src/lite/static.tsx", "src/seed.ts"]
 }

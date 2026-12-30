@@ -111,11 +111,12 @@ check('Section 2: Appearance calculation & color palette integrity', () => {
 // =========================================================================
 // SECTION 3: CANONICAL SHAPE MAPPING & RESOLUTION
 // =========================================================================
-check('Section 3: Shape resolution for all 26 official & extended shapes', () => {
+check('Section 3: Shape resolution for all built-in shapes', () => {
   assert.strictEqual(OFFICIAL_SHAPES.length, 13);
   assert.strictEqual(EXTENDED_SHAPES.length, 13);
-  assert.strictEqual(ALL_BUILTIN_SHAPES.length, 26);
+  assert.strictEqual(ALL_BUILTIN_SHAPES.length, 40);
 
+  assert.equal(new Set(ALL_BUILTIN_SHAPES).size, 40);
   for (const shape of ALL_BUILTIN_SHAPES) {
     const canonical = canonicalShape(shape);
     assert.ok(canonical, `No canonical name for ${shape}`);
@@ -233,7 +234,7 @@ check('Section 7: Eyelid blink dynamics and timing', () => {
 // =========================================================================
 // SECTION 8: 3D SVG VECTOR RASTERIZER (renderSvgString)
 // =========================================================================
-check('Section 8: SVG rasterization for all 26 shapes at multiple gaze angles', () => {
+check('Section 8: SVG rasterization for all built-in shapes at multiple gaze angles', () => {
   const app = createAppearance('#00C972', '#000000');
   const testGazes: [number, number][] = [
     [0, 0],

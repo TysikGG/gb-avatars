@@ -1,4 +1,5 @@
-import React from 'react';
+import type { Reaction } from './motion/behavior.js';
+import type { DeepPartial, EngineConfig } from './config.js';
 import type {
   AgentState,
   AgentLifecycleState,
@@ -57,7 +58,10 @@ export type ExtendedShape =
   | 'leaf'
   | 'pumpkin';
 
-export type BuiltinShape = OfficialShape | ExtendedShape;
+export type ContourShape = 'diamond' | 'ghost' | 'star8' | 'kitty' | 'bear' | 'bunny' | 'frog'
+  | 'bat' | 'mushroom' | 'tulip' | 'crown' | 'chat' | 'plus' | 'flame';
+
+export type BuiltinShape = OfficialShape | ExtendedShape | ContourShape;
 
 export type Expression =
   | 'neutral'
@@ -68,9 +72,10 @@ export type Expression =
   | 'sleepy'
   | 'squinted'
   | 'calm'
-  | 'confused';
+  | 'confused' | 'angry' | 'suspicious' | 'shy' | 'scared' | 'curious';
 
 export type PokeType =
+  | 'intro'
   | 'spin'
   | 'bounce'
   | 'nod'
@@ -87,12 +92,19 @@ export type PokeType =
   | (string & {});
 
 export interface AnimationResult {
+  expression?: Expression | 'auto';
+  gaze?: [number, number];
+  lids?: number;
+  shift?: number; // Horizontal offset in model units
+  zoom?: number; // Relative scale
   pitch?: number; // Euler X angle in degrees
   yaw?: number;   // Euler Y angle in degrees
   roll?: number;  // Euler Z angle in degrees
   lift?: number;  // Vertical offset units
   squash?: [number, number]; // [scaleX, scaleY] multipliers
 }
+
+export type AnimationInput = PokeType | string | import('./animations/define.js').CustomAnimation;
 
 export interface AnimationDefinition {
   duration: number | ((turns: number) => number);
@@ -144,7 +156,7 @@ export interface MotionInstance {
   setGaze(gaze: [number, number] | null): void;
   setGazeAlways?(always: boolean): void;
   look?(target: string): void;
-  poke(type: PokeType | string, options?: { turns?: number }): void;
+  poke(type: AnimationInput, options?: { turns?: number }): void;
   blink(): void;
   play?(): void;
   pause?(): void;
@@ -159,12 +171,15 @@ export interface MotionInstance {
   lookAtCoords?(coords: [number, number], options?: any): void;
   cancelLookAt?(): void;
   setZoom?(zoom: number): void;
+  react?(type: Reaction): void;
+  cancelPokes?(): void;
   readonly state?: AgentState;
   setState?(state: AgentState): void;
 }
 
 export interface AvatarHandle {
-  poke(type?: PokeType | string): void;
+  react(type: Reaction): void;
+  poke(type?: AnimationInput): void;
   blink(): void;
   setExpression(expression: Expression | string): void;
   setState(state: AgentState): void;
@@ -172,12 +187,21 @@ export interface AvatarHandle {
   setGaze(gaze: [number, number] | null): void;
   resetGaze(): void;
   getMotion(): MotionInstance | null;
+  toSVG(): string;
+  toPNG(options?: { size?: number }): Promise<Blob>;
+  download(filename?: string, options?: { size?: number }): Promise<void>;
 }
 
 export type GbAvatarHandle = AvatarHandle;
 export type GravatarHandle = AvatarHandle;
 
-export interface AvatarProps {
+export type PerformanceMode = 'quality' | 'balanced' | 'eco' | 'auto' | 'static';
+export type AvatarConfig = DeepPartial<EngineConfig>;
+
+export interface AvatarOptions {
+  seed?: string | number;
+  config?: AvatarConfig;
+  idPrefix?: string;
   shape?: BuiltinShape | string;
   svg?: string | SVGElement | null;
   scale?: number;
@@ -188,17 +212,34 @@ export interface AvatarProps {
   size?: number;
   state?: AgentState;
   expression?: Expression | string;
-  isFollowingPointer?: boolean;
   lookAt?: [number, number] | null;
+}
+
+export interface AvatarProps extends AvatarOptions {
+  /** Increment to restart the current state. */
+  stateRevision?: number;
+  isFollowingPointer?: boolean;
+  onReactionEnd?: (type: Reaction) => void;
+  performance?: PerformanceMode;
+  fps?: number;
+  pauseWhenHidden?: boolean;
+  pauseWhenOffscreen?: boolean;
+  reducedMotion?: 'system' | 'always' | 'never';
+  decorative?: boolean;
+  onReady?: (motion: MotionInstance) => void;
+  onBlink?: () => void;
+  onAnimationStart?: (type: string) => void;
+  onAnimationEnd?: (type: string) => void;
+  onSettled?: () => void;
   isStatic?: boolean;
   autoBlink?: boolean;
   interactive?: boolean;
-  pokeOnClick?: PokeType | string | false;
+  pokeOnClick?: AnimationInput | false;
   onPoke?: (type: PokeType | string) => void;
   onStateChange?: (state: AgentState, prevState: AgentState) => void;
   className?: string;
-  style?: React.CSSProperties;
-  onClick?: React.MouseEventHandler<HTMLDivElement>;
+  style?: object;
+  onClick?: (event: any) => void;
 }
 
 export type GbAvatarProps = AvatarProps;

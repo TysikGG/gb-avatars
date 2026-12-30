@@ -1,4 +1,4 @@
-import { createAppearance } from './engine.js';
+import { createAppearance } from './geometry/palette.js';
 import type { Appearance, ColorDefinition } from './types.js';
 
 /**
@@ -94,6 +94,7 @@ export function getAvatarAppearance(
   if (!appearance) {
     appearance = createAppearance(bodyHex, resolvedEyeHex);
     if (appearance) {
+      if (appearanceCache.size >= 256) appearanceCache.delete(appearanceCache.keys().next().value!);
       appearanceCache.set(key, appearance);
     }
   }

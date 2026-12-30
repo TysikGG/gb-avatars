@@ -1,6 +1,6 @@
 import assert from 'node:assert';
 import {
-  createMotion,
+  createMotion, defineAnimation, computePokesOffset,
   registerAnimation,
   getAnimation,
   hasAnimation,
@@ -117,6 +117,45 @@ test('validation: rejects invalid animation registrations', () => {
   assert.throws(() => {
     registerAnimation('broken', {} as any);
   });
+});
+
+test('sparse keyframes have independent tracks and neutral endpoints', () => {
+  const jump = defineAnimation({ name: 'jump', duration: 1, easing: 'linear', keyframes: [
+    { at: .25, squash: [1.2, .8] },
+    { at: .5, lift: 1, zoom: 1.2 },
+    { at: .75, roll: 30, easing: 'step' }
+  ] });
+  assert.equal(jump.evaluate(.25).lift, .5);
+  assert.deepEqual(jump.evaluate(.625).squash, [1.1, .9]);
+  assert.equal(jump.evaluate(.74).roll, 0);
+  assert.equal(jump.evaluate(.75).roll, 30);
+  assert.deepEqual(jump.evaluate(1), { roll: 0, zoom: 1, lift: 0, squash: [1, 1] });
+  assert.deepEqual(jump.evaluate(0), jump.evaluate(1));
+});
+
+test('same-name local animations run independently without registration', () => {
+  const make = (yaw: number) => defineAnimation({ name: 'local', duration: .1, evaluate: p => ({ yaw: yaw * p }) });
+  const a = make(30), b = make(-40);
+  const sample = (animation: typeof a) => computePokesOffset([{ poke: 'local', animation, turns: 1, t: .05 }]);
+  assert.equal(sample(a).yaw, 15);
+  assert.equal(sample(b).yaw, -20);
+  const ended: string[] = [];
+  const motion = createMotion({ body: 'sphere', onAnimationEnd: name => ended.push(name) });
+  motion.poke(a);
+  motion.advance(.05);
+  assert.deepEqual(ended, []);
+  motion.advance(.06);
+  assert.deepEqual(ended, ['local']);
+  assert.equal(hasAnimation('local'), false);
+});
+
+test('invalid tracks fail before playback', () => {
+  const base = { name: 'bad', duration: 1 };
+  for (const keyframes of [[], [{ at: 2, lift: 1 }], [{ at: .4 }, { at: .4 }],
+    [{ at: 0, zoom: 0 }], [{ at: .5, pitch: NaN }]]) {
+    assert.throws(() => defineAnimation({ ...base, keyframes }));
+  }
+  assert.throws(() => defineAnimation({ ...base, duration: 0, evaluate: () => ({}) }));
 });
 
 console.log(`\n🎉 All ${testsPassed} custom animation tests passed successfully!`);

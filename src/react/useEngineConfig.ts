@@ -8,7 +8,7 @@ import {
   DEFAULT_ENGINE_CONFIG,
   type EngineConfig,
   type DeepPartial
-} from '../core/config';
+} from '../core/config.js';
 
 export function useEngineConfig() {
   const [config, setConfig] = useState<EngineConfig>(() => ({ ...getEngineConfig() }));
