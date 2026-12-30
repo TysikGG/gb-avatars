@@ -1,4 +1,6 @@
-import type { AnimationResult, Expression } from '../core';
+import type { AnimationResult, Expression } from '../types.js';
+import { defineAnimation } from './define.js';
+import { PRESET_ANIMATIONS } from './presets.js';
 
 const { sin, cos, abs, PI, exp } = Math;
 const tau = PI * 2;
@@ -7,8 +9,8 @@ const ramp = (p: number, from: number, to: number) => ease(Math.min(1, Math.max(
 const bell = (p: number, center: number, width: number) => exp(-(((p - center) / width) ** 2));
 const stretch = (value: number): [number, number] => [exp(-value), exp(value)];
 
-export type Family = 'Flight' | 'Elastic' | 'Rhythm' | 'Illusions';
-export interface Experiment {
+export type Family = 'Basics' | 'Gestures' | 'Flight' | 'Elastic' | 'Rhythm' | 'Illusions';
+interface Movement {
   name: string;
   family: Family;
   duration: number;
@@ -17,7 +19,7 @@ export interface Experiment {
 }
 
 // p spans one complete take. Every take starts and ends at the resting pose.
-export const experiments: Experiment[] = [
+const movements: Movement[] = [
   { name: 'Barrel roll', family: 'Flight', duration: 2, expression: 'happy',
     pose: (p, a, e) => ({ roll: 360 * ease(p), yaw: 30 * sin(a), lift: .42 * e, shift: -.38 * sin(a), zoom: 1 - .25 * e }) },
   { name: 'Figure eight', family: 'Flight', duration: 3.2, expression: 'curious',
@@ -105,7 +107,7 @@ export const experiments: Experiment[] = [
       squash: [1 + .11 * sin(9 * a), 1 - .84 * sin(a) ** 12] }) }
 ];
 
-export function evaluateExperiment(item: Experiment, p: number, strength = 1): AnimationResult {
+function sample(item: Movement, p: number, strength = 1): AnimationResult {
   const pose = item.pose(p, tau * p, sin(PI * p));
   // Preserve whole turns at every intensity to avoid a snap at the loop boundary.
   const angle = (v = 0) => v + (strength - 1) * 55 * sin(v * PI / 180);
@@ -113,4 +115,25 @@ export function evaluateExperiment(item: Experiment, p: number, strength = 1): A
   return { pitch: angle(pose.pitch), yaw: angle(pose.yaw), roll: angle(pose.roll),
     lift: (pose.lift ?? 0) * strength, shift: (pose.shift ?? 0) * strength, zoom: scale(pose.zoom),
     squash: [scale(pose.squash?.[0]), scale(pose.squash?.[1])] };
+}
+
+const basics = Object.entries(PRESET_ANIMATIONS).map(([id, animation]) => ({
+  id,
+  name: id === 'celebrate' ? 'Victory spin' : animation.label ?? id,
+  family: ['nod', 'shake', 'wiggle', 'tilt', 'wave', 'recoil', 'celebrate'].includes(id) ? 'Gestures' : 'Basics',
+  expression: 'neutral',
+  duration: typeof animation.duration === 'number' ? animation.duration : animation.duration(1),
+  pose: p => animation.evaluate(p, 1)
+}) satisfies Movement & { id: string });
+
+const catalog = [...basics, ...movements.map(item => ({ ...item, id: item.name.toLowerCase().replace(/ /g, '-') }))];
+export const motionPresets = catalog.map(({ id, name, family, duration, expression }) =>
+  ({ id, name, family, duration, expression }));
+
+export function createMotionPreset(id: string, { speed = 1, intensity = 1 } = {}) {
+  const item = catalog.find(entry => entry.id === id);
+  if (!item) throw new RangeError('Unknown motion preset: ' + id);
+  if (!Number.isFinite(speed) || speed <= 0 || !Number.isFinite(intensity) || intensity < 0)
+    throw new RangeError('Expected positive speed and non-negative intensity');
+  return defineAnimation({ name: id, duration: item.duration / speed, evaluate: p => sample(item, p, intensity) });
 }

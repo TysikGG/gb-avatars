@@ -21,9 +21,10 @@
 - 👁️ **Dynamic Perspective Eye Dilation**: When the avatar rotates in 3D, the eye closer to the camera expands while the receding eye contracts according to a non-linear power-law ratio $(s/c)^l$.
 - 🌐 **Geodesic Surface Projection & Horizon Clipping**: Eyes wrap smoothly along curved 3D surfaces in camera space and clip against the $Z \le 0$ horizon plane using great-circle arc clipping, preventing eyes from clipping backwards through the head.
 - ⚡ **120Hz Sub-Stepped Spring Physics**: Head tilts, gaze recovery, and pokes integrate via damped harmonic oscillators numerically evaluated at $120\,\text{Hz}$ ($\Delta t = 8.33\,\text{ms}$) to guarantee energy conservation and prevent numerical divergence.
-- 🎨 **26 Built-in 3D Shapes**:
+- 🎨 **40 Built-in 3D Shapes**:
   - **13 Official Shapes**: `blob`, `cloud`, `square`, `sparkle`, `clover`, `heart`, `flower`, `teardrop`, `tablet`, `wedge`, `house`, `star`, `hex`.
   - **13 Extended Shapes**: `pebble`, `bean`, `egg`, `squircle`, `capsule`, `cylinder`, `gem`, `crystal`, `shield`, `dome`, `arch`, `leaf`, `pumpkin`.
+  - **14 Contour Shapes** include `diamond`, `ghost`, `star8`, `kitty`, `bear`, `bunny`, `frog`, `bat`, `mushroom`, `tulip`, `crown`, `chat`, `plus` and `flame`. Use any of the 40 IDs as `shape`. Seed generation keeps its original 26-shape order for compatibility.
 - 🌈 **11 Curated Color Palettes**: `white`, `brown`, `red`, `orange`, `yellow`, `green`, `cyan`, `blue`, `violet`, `magenta`, and `gray`, plus arbitrary custom HEX/RGB/CSS colors with procedural dual-tone lighting.
 - 🎭 **14 Facial Expressions**: `neutral`, `happy`, `surprised`, `inspecting`, `sad`, `sleepy`, `squinted`, `calm`, `confused`, `angry`, `suspicious`, `shy`, `scared`, and `curious`.
 - 💫 **14 Interactive Poke Animations**: `spin`, `bounce`, `nod`, `shake`, `wiggle`, `hop`, `tilt`, `dizzy`, `pulse`, `wave`, `recoil`, `groove`, `celebrate`, and `intro`.
@@ -119,7 +120,7 @@ export function Assistant() {
 
 For direct control, pass `state` or call `ref.current.setState()`. Spread both fields of `avatarProps` to keep React in sync with automatic transitions. `waking` returns to `idle` after 1.6 seconds of simulation, and `finished` and `failed` return after their clips. Pausing motion also pauses simulated time. Explicit hook timers use wall time.
 
-The studio organizes the controls by purpose. Existing state names and all 53 recipes remain available through `RECIPES_STATES` and `LIFECYCLE_GROUPS`. For example, Speaking selects `streaming`, Demo Loop selects `showcase` and 360° Rotation selects `turntable`. Repeating an imperative `setState` replays the activity. The studio also supports a full clip window in Timeline, based on the longest available clip or the total length of a fixed sequence.
+The studio organizes the controls by purpose. Existing state names and all 53 recipes remain available through `RECIPES_STATES` and `LIFECYCLE_GROUPS`. For example, Speaking selects `streaming`, Demo Loop selects `showcase` and 360° Rotation selects `turntable`. Repeating an imperative `setState` replays the activity. The studio also supports a full clip window in Behavior → Sequence, based on the longest available clip or the total length of a fixed sequence.
 
 ### Combine activity, face and reaction
 
@@ -142,16 +143,38 @@ export function AssistantPreview() {
 | Studio section | How it works |
 |---|---|
 | Agent Activity | Choose a persistent task. Reading scans lines, coding uses quick head movements and searching sweeps across the scene. |
-| Emotions | `auto` uses the state face or clip keyframes. A chosen expression, including `neutral`, persists across state changes. |
+| Expression | `auto` uses the state face or clip keyframes. A chosen expression, including `neutral`, persists across state changes. |
 | Reactions | `react()` pauses the activity clock, overrides the face briefly and resumes the activity. A newer reaction replaces the previous one. `onReactionEnd(type)` fires on completion. |
-| Animations | `poke()` adds motion. Custom animation definitions can return pitch, yaw, roll, lift, horizontal shift, relative zoom and squash. |
-| Presentation | Play Intro once or select a looping demo or rotation. Exit presentation returns to idle. |
+| Motion | `poke()` adds motion. Custom animation definitions can return pitch, yaw, roll, lift, horizontal shift, relative zoom and squash. |
+| Presentation | Select a looping demo or rotation. Exit presentation returns to idle. |
 
 The eight temporary reactions are `success`, `failure`, `celebrate`, `laugh`, `approve`, `reject`, `alert` and `excited`. Legacy `state` recipes retain their own transition rules. The Core motion instance provides `react` and `cancelPokes`.
 
-### InDev
+### Studio navigation
 
-Open **InDev** in the standalone preview or append `#indev` to its URL. Explore 24 preview-only experiments across Flight, Elastic, Rhythm and Illusions. Try Cosmic Dive, Jelly Drop, Breakdance and Phase Shift. Tune speed and intensity, pause on a frame, replay, or switch between Once, Loop and Shuffle. SVG and PNG capture the current pose. The experimental routines live in the studio and are excluded from the library build and share presets.
+| Section | Purpose |
+|---|---|
+| Avatar | Browse shapes and colors or paste a custom SVG. |
+| Behavior | Set the activity, expression and reactions. Sequence plays states in order. |
+| Motion | Preview movements in Library or create an animation in Keyframe editor. |
+| Settings | Tune engine profiles, gaze, physics, timing, eyes and geometry. Open Live diagnostics for telemetry. |
+
+### Motion library
+
+Motion → Library combines 14 classic movements and 24 additional movements. Choose Basics, Gestures, Flight, Elastic, Rhythm or Illusions. The preview supports Once, Loop and Shuffle. The code below the avatar exports a single movement at the selected speed and intensity.
+
+```tsx
+import { Avatar } from 'gb-avatars';
+import { createMotionPreset } from 'gb-avatars/motions';
+
+const shift = createMotionPreset('phase-shift', { speed: 2, intensity: 1.2 });
+
+export function CuriousAvatar() {
+  return <Avatar shape="bunny" expression="curious" pokeOnClick={shift} />;
+}
+```
+
+The optional `gb-avatars/motions` entry also exports `motionPresets` with each ID, name, family, duration in seconds and suggested expression. Pass the object returned by `createMotionPreset` to `motion.poke()` or `ref.current?.poke()`. The existing string registry and seed mapping are unchanged.
 
 ## Rendering controls
 
@@ -340,7 +363,7 @@ registerCustomShape('diamond', {
 
 ### Animation builder
 
-Open **Animate** in the studio (or append `#animate` to the preview URL). The preview uses the shape, color and expression selected in Builder. Start with Spring hop or choose **New**. The browser keeps one local draft when storage is available.
+Open **Motion → Keyframe editor** in the studio (or append `#animate` to the preview URL). The preview uses the shape, color and expression selected in Avatar and Behavior. Start with Spring hop or choose **New**. The browser keeps one local draft when storage is available.
 
 1. Move the playhead to a percentage of the total duration. Adjust a pose slider to create a keyframe on that channel, or use **+ Keyframe** to capture the whole pose.
 2. Drag a diamond to retime it, or focus it and use the arrow keys (hold Shift for 5% steps). Select a diamond to edit its incoming easing. Missing start and end values return to neutral automatically.
@@ -558,7 +581,7 @@ npm run bench
 
 The preview command builds declarations and both module formats, installs the tarball in a temporary directory without React, checks SSR, then tests hydration, interaction, downloads and mobile layout in Chrome. The benchmark reports browser frames, SVG updates, p95 frame time and JS heap for 1, 10, 50 and 100 active avatars. Compare runs on the same machine and browser.
 
-Use `npm run dev` for the interactive studio. The Builder accepts an optional seed. Editing it resets manual shape and color overrides. Try the SVG editor, tune motion, or play a sequence of states in Timeline. Share stores the current avatar settings in the URL fragment. It includes the seed and custom SVG, so avoid private identifiers. For offline builds, transfer the fragment to another copy of the same HTML file. Presets describe the avatar, excluding the timeline and transient animation frames.
+Use `npm run dev` for the interactive studio. The preview accepts an optional seed. Editing it resets manual shape and color overrides. Try the SVG editor, tune motion, or play a sequence of states in Behavior → Sequence. Share stores the current avatar settings in the URL fragment. It includes the seed and custom SVG, so avoid private identifiers. For offline builds, transfer the fragment to another copy of the same HTML file. Presets describe the avatar, excluding the timeline and transient animation frames.
 
 ---
 

@@ -106,12 +106,20 @@ try {
   await page.getByLabel('Seed', { exact: true }).fill('alex');
   await expect(hero.locator('svg use').last()).toHaveAttribute('fill', '#9159FE');
   await expect(page.locator('pre')).toContainText('alex');
-  await page.getByRole('button', { name: 'Timeline' }).click();
+  const button = name => page.getByRole('button', { name, exact: true });
+  await expect(page.locator('.tab-buttons button')).toHaveText(['Avatar', 'Behavior', 'Motion', 'Settings']);
+  await expect(button('InDev')).toHaveCount(0);
+  await expect(page.locator('.shape-grid button')).toHaveCount(40);
+  await button('Characters').click();
+  await button('bunny').click();
+  await expect(page.locator('.snippet')).toContainText('"shape": "bunny"');
+  await button('Behavior').click();
+  await button('Sequence').click();
   await page.getByRole('button', { name: 'Play sequence' }).click();
   await expect(page.locator('.live-state')).toHaveText('listening');
   await page.getByRole('button', { name: 'Stop', exact: true }).click();
-  const button = name => page.getByRole('button', { name, exact: true });
-  for (const name of ['Agent Activity', 'Emotions', 'Reactions', 'Animations', 'Presentation']) {
+  await button('States & reactions').click();
+  for (const name of ['Agent Activity', 'Expression', 'Reactions', 'Presentation']) {
     await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
   }
   await button('Coding').click();
@@ -146,9 +154,11 @@ try {
   await page.getByRole('button', { name: 'Share', exact: true }).click();
   await page.reload();
   await expect(page.getByLabel('Seed', { exact: true })).toHaveValue('alex');
+  await expect(button('bunny')).toHaveAttribute('aria-pressed', 'true');
+  await button('Behavior').click();
   await expect(button('Searching')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('pre')).not.toContainText('"effect"');
-  await button('Engine').click();
+  await button('Settings').click();
   await page.getByRole('button', { name: /Motion & Timing/ }).click();
   const zoom = page.getByLabel('Default Camera Zoom');
   await zoom.fill('0.4');
@@ -169,7 +179,8 @@ try {
   }
   await button('Exit preview').click();
   await expect(page.locator('.preview-column .snippet .syntax-key').first()).toBeVisible();
-  await button('Animate').click();
+  await button('Motion').click();
+  await button('Keyframe editor').click();
   const pose = page.getByRole('img', { name: 'Animation preview' }).locator('svg');
   const range = async (label, value) => page.getByRole('slider', { name: label, exact: true }).fill(String(value));
   await expect(pose).toBeVisible();
@@ -223,16 +234,25 @@ try {
   await page.waitForTimeout(100);
   expect(await pose.innerHTML()).toEqual(still);
   await page.reload();
-  await button('Animate').click();
+  await button('Motion').click();
+  await button('Keyframe editor').click();
   await expect(page.getByLabel('Animation name')).toHaveValue('Test pose');
   await expect(button('Keyframe 30%')).toBeVisible();
   await page.setViewportSize({ width: 375, height: 812 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+  await button('Show code').click();
   const snippetBox = await page.locator('.snippet').boundingBox();
   expect(snippetBox.height).toBeGreaterThanOrEqual(360);
   expect(snippetBox.y).toBeGreaterThan((await pose.boundingBox()).y);
   await page.setViewportSize({ width: 1280, height: 800 });
-  await button('InDev').click();
+  await button('Library').click();
+  await expect(page.locator('.lab-grid button')).toHaveCount(7);
+  await button('Gestures').click();
+  await button('Wave').click();
+  await expect(page.locator('.snippet')).toContainText("createMotionPreset('wave'");
+  await page.getByRole('slider', { name: 'Speed', exact: true }).fill('1.5');
+  await expect(page.locator('.snippet')).toContainText('speed: 1.5');
+  await page.getByLabel('Playback').selectOption('Loop');
   for (const family of ['Flight', 'Elastic', 'Rhythm', 'Illusions']) {
     await button(family).click();
     await expect(page.locator('.lab-grid button')).toHaveCount(6);
@@ -248,9 +268,12 @@ try {
   await expect.poll(() => labSvg.innerHTML()).not.toEqual(held);
   await button('Random').click();
   await expect(page.locator('.live-state')).not.toHaveText('Hologram');
-  await page.getByRole('button', { name: 'SVG editor' }).click();
+  await button('Avatar').click();
+  await button('Custom SVG').click();
+  await expect(page.locator('.snippet')).toContainText('"shape": "bunny"');
+  await page.getByLabel('SVG markup or path').fill('M0 0 L70 0 L30 80 Z');
   await expect(hero.locator('svg path').first()).toBeAttached();
-  await page.getByRole('button', { name: 'Builder' }).click();
+  await button('Shapes & color').click();
   await page.setViewportSize({ width: 375, height: 812 });
   await expect(hero).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);

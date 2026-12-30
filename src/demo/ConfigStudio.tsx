@@ -66,7 +66,7 @@ export function ConfigStudio({ preview }: { preview: (field?: TimingField) => vo
       {/* Presets Bar */}
       <div>
         <div style={{ fontSize: '0.74rem', color: '#8b91a0', marginBottom: '8px', fontWeight: 600 }}>
-          Quick behavioral presets:
+          Engine profiles
         </div>
         <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
           <button
@@ -117,7 +117,7 @@ export function ConfigStudio({ preview }: { preview: (field?: TimingField) => vo
           border: '1px solid #242731',
           borderRadius: '10px',
           padding: '4px',
-          overflowX: 'auto'
+          flexWrap: 'wrap'
         }}
       >
         {categories.map((c) => (

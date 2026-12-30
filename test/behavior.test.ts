@@ -3,7 +3,7 @@ import {
   createMotion, EXPRESSIONS, generateSVG, getAvatarAppearance, REACTIONS, RECIPES_STATES,
   renderSvgString, type MotionInstance, type Reaction
 } from '../src/core/index';
-import { experiments, evaluateExperiment } from '../src/demo/experiments';
+import { motionPresets, createMotionPreset } from '../src/core/animations/motions';
 
 function advance(m: MotionInstance, seconds: number) {
   for (let i = 0; i < Math.round(60 * seconds); i++) m.advance(1 / 60);
@@ -75,13 +75,14 @@ for (const state of Object.keys(RECIPES_STATES)) {
   sequences.set(key, state);
 }
 const takes = new Set<string>();
-for (const item of experiments) {
-  const poses = Array.from({ length: 61 }, (_, i) => evaluateExperiment(item, i / 60));
+for (const item of motionPresets) {
+  const animation = createMotionPreset(item.id);
+  const poses = Array.from({ length: 61 }, (_, i) => animation.evaluate(i / 60));
   for (const pose of poses) {
     assert.ok(Object.values(pose).flat().every(Number.isFinite));
     assert.ok(pose.zoom! > 0 && pose.squash!.every(v => v > 0));
   }
   takes.add(JSON.stringify(poses));
 }
-assert.equal(takes.size, 24);
-console.log('Verified clip tracks, reaction priority, replay, 53 state sequences and 24 experiments.');
+assert.equal(takes.size, 38);
+console.log('Verified clip tracks, reaction priority, replay, 53 state sequences and 38 motion presets.');

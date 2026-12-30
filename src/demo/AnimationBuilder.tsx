@@ -1,4 +1,4 @@
-import { HighlightedCode } from './HighlightedCode';
+import { CodePanel, HighlightedCode } from './HighlightedCode';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { defineAnimation, type AnimationKeyframe, type AvatarOptions } from '../core';
@@ -153,7 +153,7 @@ export function AnimationBuilder({ host, options, frozen, enable, draft, change 
         <button className="chip-btn" onClick={() => download(true)}>Save PNG</button>
       </div>
     </div>
-    <section className="controls-card">
+    <CodePanel>
     <div className="tool-row">
       <strong>Animation code</strong>
       <button className="chip-btn" onClick={() => saveBlob(new Blob([json], { type: 'application/json' }), 'animation.json')}>Save JSON</button>
@@ -161,7 +161,7 @@ export function AnimationBuilder({ host, options, frozen, enable, draft, change 
     </div>
     {feedback && <small role="status">{feedback}</small>}
     <HighlightedCode code={code} />
-    </section></>, host)}
+    </CodePanel></>, host)}
     <div className="section-head"><h2>Animation builder</h2><span>{saved ? 'Saved locally' : 'Session only'}</span></div>
     <div className="tool-row">
       <input aria-label="Animation name" maxLength={48} value={draft.name} placeholder="My animation"

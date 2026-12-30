@@ -58,7 +58,10 @@ export type ExtendedShape =
   | 'leaf'
   | 'pumpkin';
 
-export type BuiltinShape = OfficialShape | ExtendedShape;
+export type ContourShape = 'diamond' | 'ghost' | 'star8' | 'kitty' | 'bear' | 'bunny' | 'frog'
+  | 'bat' | 'mushroom' | 'tulip' | 'crown' | 'chat' | 'plus' | 'flame';
+
+export type BuiltinShape = OfficialShape | ExtendedShape | ContourShape;
 
 export type Expression =
   | 'neutral'

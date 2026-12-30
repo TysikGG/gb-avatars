@@ -22,6 +22,11 @@
       "import": "./lib/core/index.js",
       "require": "./lib/core/index.cjs"
     },
+    "./motions": {
+      "types": "./lib/core/animations/motions.d.ts",
+      "import": "./lib/motions.js",
+      "require": "./lib/motions.cjs"
+    },
     "./static": {
       "types": "./lib/static.d.ts",
       "import": "./lib/static.js",

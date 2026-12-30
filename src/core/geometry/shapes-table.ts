@@ -1,6 +1,6 @@
 /**
  * Shape Metadata & Eye Layout Metrics Table
- * Defines eye spacing, width, height, and vertical shift for all 26 built-in avatar geometries.
+ * Defines eye spacing, width, height, and vertical shift for the original avatar geometries.
  */
 
 export interface EyeMetrics {

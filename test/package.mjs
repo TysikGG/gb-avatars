@@ -23,7 +23,7 @@ for (const shape of core.ALL_BUILTIN_SHAPES) {
   assert.doesNotMatch(core.generateSVG({ shape }), /NaN|Infinity|undefined/);
 }
 const require = createRequire(import.meta.url);
-for (const path of ['gb-avatars', 'gb-avatars/core', 'gb-avatars/react', 'gb-avatars/static']) {
+for (const path of ['gb-avatars', 'gb-avatars/core', 'gb-avatars/react', 'gb-avatars/motions', 'gb-avatars/static']) {
   assert.deepEqual(Object.keys(await import(path)).sort(), Object.keys(require(path)).sort());
 }
 const dir = mkdtempSync(join(tmpdir(), 'gb-package-'));
@@ -33,6 +33,8 @@ try {
   writeFileSync(join(dir, 'package.json'), '{"type":"module","private":true}');
   run('npm', ['install', '--offline', '--ignore-scripts', '--no-audit', '--no-fund', './' + tarball]);
   writeFileSync(join(dir, 'check.ts'), `
+    import { createMotionPreset } from 'gb-avatars/motions';
+    if (createMotionPreset('phase-shift', { speed: 2 }).duration !== 1.15) throw Error('Motion preset failed');
     import { generateSVG, hasAnimation, createSpring } from 'gb-avatars/core';
     if (!hasAnimation('spin') || createSpring(1).x !== 1 || !generateSVG().startsWith('<svg')) throw Error('Core failed');
   `);

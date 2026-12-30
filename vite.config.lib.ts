@@ -12,6 +12,7 @@ export default defineConfig({
         index: resolve('src/index.ts'),
         'react/index': resolve('src/react/index.ts'),
         'core/index': resolve('src/core/index.ts'),
+        motions: resolve('src/core/animations/motions.ts'),
         static: resolve('src/static.tsx')
       },
       formats: ['es', 'cjs'],

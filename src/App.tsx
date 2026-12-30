@@ -3,7 +3,7 @@ import { Avatar, useReducedMotion } from './react/Avatar';
 import { AvatarPicker } from './demo/AvatarPicker';
 import { useAvatarGaze } from './react/useAvatarGaze';
 import { BehaviorPanel } from './demo/BehaviorPanel';
-import { InDev, useExperiments } from './demo/InDev';
+import { MotionLibrary, useMotionLibrary } from './demo/MotionLibrary';
 import { TelemetryHUD } from './demo/TelemetryHUD';
 import { CustomShapeStudio } from './demo/CustomShapeStudio';
 import { useTimingPreview } from './demo/useTimingPreview';
@@ -14,6 +14,23 @@ import { useAgentAvatar, useEngineConfig } from './react';
 import { AnimationBuilder, readAnimation } from './demo/AnimationBuilder';
 import { Timeline } from './demo/Timeline';
 import { readPreset } from './demo/preset';
+
+const sections = [
+  { title: 'Avatar', pages: { picker: 'Shapes & color', studio: 'Custom SVG' } },
+  { title: 'Behavior', pages: { behavior: 'States & reactions', timeline: 'Sequence' } },
+  { title: 'Motion', pages: { library: 'Library', animate: 'Keyframe editor' } },
+  { title: 'Settings', pages: { config: 'Engine' } }
+] as const;
+type Page = 'picker' | 'studio' | 'behavior' | 'timeline' | 'library' | 'animate' | 'config';
+
+function initialPage(): Page {
+  const { hash, search } = window.location;
+  if (hash === '#studio' || search.includes('studio')) return 'studio';
+  if (hash === '#config' || search.includes('config')) return 'config';
+  if (hash === '#animate') return 'animate';
+  if (hash === '#indev' || hash === '#motion') return 'library';
+  return 'picker';
+}
 
 const initial = readPreset();
 if (initial.config) updateEngineConfig(initial.config);
@@ -30,7 +47,7 @@ export function App() {
   const { state: agentState, setState: setAgentState, avatarProps } = useAgentAvatar({ initialState: initial.state });
   const [mode, setMode] = useState<PerformanceMode>('auto');
   const [message, setMessage] = useState('');
-  const { diff, updateConfig } = useEngineConfig();
+  const { diff } = useEngineConfig();
   const reduced = useReducedMotion('system');
   const [allowMotion, setAllowMotion] = useState(false);
   const frozen = reduced && !allowMotion;
@@ -46,16 +63,9 @@ export function App() {
     } catch { setMessage('Copy the preset link from your address bar.'); }
   }
 
-  const [activeTab, setActiveTab] = useState<'picker' | 'studio' | 'config' | 'animate' | 'timeline' | 'indev'>(() =>
-    typeof window !== 'undefined' &&
-    (window.location.hash === '#studio' || window.location.search.includes('studio'))
-      ? 'studio'
-      : typeof window !== 'undefined' &&
-        (window.location.hash === '#config' || window.location.search.includes('config'))
-        ? 'config'
-        : location.hash === '#animate' ? 'animate' : location.hash === '#indev' ? 'indev' : 'picker'
-  );
-
+  const [activeTab, setActiveTab] = useState<Page>(initialPage);
+  const section = sections.find(group => activeTab in group.pages)!;
+  const library = activeTab === 'library';
   const editing = activeTab === 'animate';
   const [previewHost, setPreviewHost] = useState<HTMLElement | null>(null);
   const [draft, setDraft] = useState(readAnimation);
@@ -65,13 +75,12 @@ export function App() {
 
   // Track pointer gaze for telemetry
   const liveGaze = useAvatarGaze(heroHostRef, {
-    enabled: !editing && activeTab !== 'indev',
+    enabled: activeTab === 'config',
     global: true,
     gazeScale: 0.5
   });
 
-  const inDev = activeTab === 'indev';
-  const lab = useExperiments(heroRef, inDev && !frozen);
+  const lab = useMotionLibrary(heroRef, library && !frozen);
   const selectState = React.useCallback((id: string) => {
     timing.show();
     const current = heroRef.current;
@@ -79,16 +88,9 @@ export function App() {
     else setAgentState(id);
   }, [setAgentState]);
 
-  const heroOptions = inDev ? { ...options, state: undefined, size: 260, expression: lab.item.expression }
+  const heroOptions = library ? { ...options, state: undefined, size: 260, expression: expression === 'auto' ? lab.item.expression : expression }
     : timing.label ? { ...options, state: undefined, expression: 'neutral' as const }
     : { ...options, ...avatarProps };
-  const poke = (name: string) => {
-    const avatar = heroRef.current;
-    if (name === 'blink') return avatar?.blink();
-    avatar?.getMotion()?.cancelPokes?.();
-    avatar?.poke(name);
-  };
-
   return (
     <div className="app-container">
       {/* Header */}
@@ -103,90 +105,76 @@ export function App() {
         <div
           ref={heroHostRef}
           className="avatar-stage"
-          title="Click to spin"
+          title={library ? 'Replay movement' : 'Click to spin'}
         >
           <Avatar
             ref={heroRef}
-            key={inDev ? 'lab' : timing.label ?? 'studio'}
+            key={library ? 'library' : timing.label ?? 'studio'}
             autoBlink={!timing.label}
             {...heroOptions}
-            performance={inDev ? lab.paused ? 'static' : 'auto' : mode}
+            performance={library ? lab.paused ? 'static' : 'auto' : mode}
             reducedMotion={allowMotion ? 'never' : 'system'}
             onAnimationEnd={lab.onEnd}
-            onReady={() => { setReaction(undefined); if (inDev && !lab.paused && !lab.ended) lab.start(); }}
+            onReady={() => { setReaction(undefined); if (library && !lab.paused && !lab.ended) lab.start(); }}
             onReactionEnd={() => setReaction(undefined)}
-            aria-label="Spin avatar"
-            isFollowingPointer={!inDev && !timing.label && !['turntable', 'showcase', 'sleeping'].includes(agentState)}
+            aria-label={library ? 'Replay movement' : 'Spin avatar'}
+            onClick={library && !frozen ? () => lab.play(lab.index) : undefined}
+            isFollowingPointer={!library && !timing.label && !['turntable', 'showcase', 'sleeping'].includes(agentState)}
             interactive
-            pokeOnClick="spin"
+            pokeOnClick={library ? false : 'spin'}
           />
         </div>
 
         <div className="tool-row">
-          <span className="live-state" aria-live="polite">{inDev ? lab.item.name : timing.label ?? reaction ?? agentState}</span>
+          <span className="live-state" aria-live="polite">{library ? lab.item.name : timing.label ?? reaction ?? agentState}</span>
           {timing.label && <button className="chip-btn" onClick={() => timing.show()}>Exit preview</button>}
-          {!inDev && <select aria-label="Performance" value={mode} onChange={e => setMode(e.target.value as PerformanceMode)}>
-            {['auto', 'quality', 'balanced', 'eco', 'static'].map(value => <option key={value}>{value}</option>)}
+          {!library && <select aria-label="Performance" value={mode} onChange={e => setMode(e.target.value as PerformanceMode)}>
+            {['auto', 'quality', 'balanced', 'eco', 'static'].map(value => <option key={value}>{value === 'auto' ? 'Auto FPS' : value.charAt(0).toUpperCase() + value.slice(1)}</option>)}
           </select>}
         </div>
         <div className="tool-row">
           <input aria-label="Seed" placeholder="Optional seed" value={seed} onChange={e => {
-            setSeed(e.target.value); setShape(undefined); setColor(undefined); if (!inDev) setActiveTab('picker');
+            setSeed(e.target.value); setShape(undefined); setColor(undefined); if (activeTab === 'studio') setActiveTab('picker');
           }} />
           <button className="chip-btn" onClick={() => {
-            setSeed(''); setShape(undefined); setColor(undefined); if (!inDev) setActiveTab('picker');
+            setSeed(''); setShape(undefined); setColor(undefined); if (activeTab === 'studio') setActiveTab('picker');
           }}>Reset look</button>
         </div>
         <div className="tool-row">
           {['SVG', 'PNG'].map(format => <button key={format} className="chip-btn"
             onClick={() => heroRef.current?.download('avatar.' + format.toLowerCase(), { size: 512 })
               .catch(() => setMessage('Could not export ' + format))}>Save {format}</button>)}
-          {!inDev && <button className="chip-btn active" onClick={share}>Share</button>}
+          {!library && <button className="chip-btn active" onClick={share}>Share</button>}
         </div>
         {reduced && <button className="chip-btn" onClick={() => setAllowMotion(!allowMotion)}>
           {allowMotion ? 'Restore reduced motion' : 'Enable motion in preview'}</button>}
         {message && <small role="status">{message}</small>}
       </div>
-      {!inDev && <CodeSnippet options={options} />}
+      {library ? <CodeSnippet key="motion" options={heroOptions}
+        preset={{ id: lab.item.id, speed: lab.speed, intensity: lab.strength }} /> : <CodeSnippet options={options} />}
       </>}
       </aside>
       <main className="studio-column">
       <div className="stage-card">
-        <div className="tab-buttons">
-          <button
-            type="button"
-            className={`tab-btn ${activeTab === 'picker' ? 'active' : ''}`}
-            onClick={() => setActiveTab('picker')}
-          >
-            Builder
-          </button>
-          <button
-            type="button"
-            className={`tab-btn ${activeTab === 'studio' ? 'active' : ''}`}
-            onClick={() => setActiveTab('studio')}
-          >
-            SVG editor
-          </button>
-          <button
-            type="button"
-            className={`tab-btn ${activeTab === 'config' ? 'active' : ''}`}
-            onClick={() => setActiveTab('config')}
-          >
-            Engine
-          </button>
-          <button className={`tab-btn ${editing ? 'active' : ''}`}
-            onClick={() => setActiveTab('animate')}>Animate</button>
-          <button className={`tab-btn ${activeTab === 'timeline' ? 'active' : ''}`}
-            onClick={() => setActiveTab('timeline')}>Timeline</button>
-          <button className={`tab-btn lab-tab ${inDev ? 'active' : ''}`}
-            onClick={() => setActiveTab('indev')}>InDev</button>
-        </div>
+        <nav className="tab-buttons" aria-label="Studio">
+          {sections.map(group => <button key={group.title} className={`tab-btn ${group === section ? 'active' : ''}`}
+            aria-pressed={group === section} onClick={() => {
+              if (group !== section) setActiveTab(Object.keys(group.pages)[0] as Page);
+            }}>{group.title}</button>)}
+        </nav>
+        {activeTab !== 'config' && <nav className="subnav" aria-label={section.title}>
+          {Object.entries(section.pages).map(([id, label]) => <button key={id} aria-pressed={activeTab === id}
+            onClick={() => setActiveTab(id as Page)}>{label}</button>)}
+        </nav>}
+        {activeTab === 'behavior' && <BehaviorPanel state={agentState} selectState={selectState}
+          expression={expression} setExpression={setExpression} reaction={reaction}
+          react={type => { heroRef.current?.react(type); setReaction(type); }}
+          blink={() => heroRef.current?.blink()} frozen={frozen || mode === 'static'} />}
         {editing && previewHost && <AnimationBuilder host={previewHost} options={options} draft={draft}
           change={setDraft} frozen={frozen} enable={() => setAllowMotion(true)} />}
-        {inDev && (frozen ? <p className="subtitle">Your system has reduced motion enabled. Use the preview control to play experiments.</p> : <InDev lab={lab} />)}
+        {library && (frozen ? <p className="subtitle">Your system has reduced motion enabled. Use the preview control to play movements.</p> : <MotionLibrary lab={lab} />)}
         {activeTab === 'timeline' && <Timeline onState={selectState} />}
 
-        {/* Tab 1: Shape & Color Picker */}
         {activeTab === 'picker' && (
           <AvatarPicker
             shape={shape}
@@ -198,43 +186,18 @@ export function App() {
 
         {activeTab === 'studio' && (
           <CustomShapeStudio
-            onSvgChange={(svgStr) => {
-              setShape(svgStr);
-            }}
+            initialSvg={/^\s*(<|[Mm]\s*[\d.-])/.test(shape) ? shape : undefined}
+            onSvgChange={setShape}
           />
         )}
 
-        {/* Tab 3: Dynamic Engine Config Studio */}
         {activeTab === 'config' && <ConfigStudio preview={timing.show} />}
       </div>
 
-      {!inDev && !editing && <>
-      <BehaviorPanel state={agentState} selectState={selectState} expression={expression}
-        setExpression={setExpression} reaction={reaction} react={type => {
-          heroRef.current?.react(type);
-          setReaction(type);
-        }} poke={poke} frozen={frozen || mode === 'static'} />
-      <div className="controls-card">
-        <div>
-          <div className="section-title">Motion presets</div>
-          <div className="chips-group">
-            {(['Calm', 'Default', 'Lively'] as const).map((label, index) =>
-              <button key={label} className="chip-btn" onClick={() => updateConfig({
-                motion: { blinkDuration: [0.42, 0.26, 0.16][index], morphDuration: [0.48, 0.28, 0.14][index] },
-                gaze: { gazeFactor: [0.26, 0.55, 0.82][index] }
-              })}>{label}</button>)}
-          </div>
-        </div>
-      </div>
-      {/* Live Telemetry HUD */}
-      <TelemetryHUD
-        gaze={liveGaze}
-        shape={shape}
-        color={color}
-        expression={expression}
-      />
-
-      </>}
+      {activeTab === 'config' && <details className="controls-card diagnostics">
+        <summary>Live diagnostics</summary>
+        <TelemetryHUD gaze={liveGaze} shape={shape} color={color} expression={expression} />
+      </details>}
       </main>
     </div>
   );

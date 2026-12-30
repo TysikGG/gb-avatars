@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { normalizeSvgPathToMotionLab } from '../core/shapes';
 import { useEngineConfig } from '../react/useEngineConfig';
 
@@ -9,6 +9,7 @@ export interface SvgOptions {
 }
 
 export interface CustomShapeStudioProps {
+  initialSvg?: string;
   onSvgChange?: (svgStr: string, options?: SvgOptions) => void;
 }
 
@@ -80,13 +81,13 @@ const SVG_PRESETS: Preset[] = [
   }
 ];
 
-export function CustomShapeStudio({ onSvgChange }: CustomShapeStudioProps) {
+export function CustomShapeStudio({ initialSvg = '', onSvgChange }: CustomShapeStudioProps) {
   const { config, updateConfig } = useEngineConfig();
-  const [svgInput, setSvgInput] = useState<string>(SVG_PRESETS[1].svg); // Ghost preset default
+  const [svgInput, setSvgInput] = useState(initialSvg);
   const scale = config.mesh.defaultScale;
   const eyeGap = config.eyes.baseEyeGap;
   const shiftY = config.eyes.eyeShiftY;
-  const [status, setStatus] = useState<string>('✓ Preset loaded and applied to avatar');
+  const [status, setStatus] = useState(initialSvg ? 'Using your SVG' : 'Choose an example or paste a shape.');
   const [isError, setIsError] = useState<boolean>(false);
 
   const notifyChange = (inputStr: string) => {
@@ -111,11 +112,6 @@ export function CustomShapeStudio({ onSvgChange }: CustomShapeStudioProps) {
       setIsError(true);
     }
   };
-
-  // Initial trigger
-  useEffect(() => {
-    notifyChange(svgInput);
-  }, []);
 
   const handleInputPasteOrChange = (newVal: string) => {
     setSvgInput(newVal);
@@ -152,7 +148,7 @@ export function CustomShapeStudio({ onSvgChange }: CustomShapeStudioProps) {
       {/* Quick SVG Presets */}
       <div>
         <div style={{ fontSize: '0.76rem', color: '#8b91a0', marginBottom: '8px', fontWeight: 600 }}>
-          Quick SVG Presets:
+          SVG examples
         </div>
         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
           {SVG_PRESETS.map((p) => (
@@ -182,9 +178,9 @@ export function CustomShapeStudio({ onSvgChange }: CustomShapeStudioProps) {
       {/* SVG Paste Field */}
       <div>
         <label style={{ display: 'block', fontSize: '0.78rem', color: '#f0f2f5', marginBottom: '6px', fontWeight: 600 }}>
-          📋 Paste SVG Icon (XML or d="..." path):
+          SVG markup or path
         </label>
-        <textarea
+        <textarea aria-label="SVG markup or path"
           value={svgInput}
           onChange={(e) => handleInputPasteOrChange(e.target.value)}
           placeholder='Paste SVG: <svg viewBox="0 0 24 24"><path d="..."/></svg> or M12 2L2 7...'
@@ -213,7 +209,7 @@ export function CustomShapeStudio({ onSvgChange }: CustomShapeStudioProps) {
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: '1fr 1fr 1fr',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(112px, 1fr))',
           gap: '12px',
           background: '#111318',
           border: '1px solid #242731',

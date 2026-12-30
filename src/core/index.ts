@@ -80,6 +80,7 @@ export {
 export type {
   OfficialShape,
   ExtendedShape,
+  ContourShape,
   BuiltinShape,
   AgentState,
   AgentLifecycleState,
