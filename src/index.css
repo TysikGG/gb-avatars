@@ -281,3 +281,19 @@ body {
   .tab-btn { min-width: 0; }
 }
 @media (max-height: 610px) { .preview-column > .stage-card { position: static; } }
+
+.pose-stage, .pose-stage:active { cursor: default; transform: none; }
+.preview-column .live-state { overflow-wrap: anywhere; min-width: 0; }
+.animator h2 { font-size: 1.05rem; }
+.animator .lab-player { background: linear-gradient(125deg,#183236,#171b26); border-color: #30504d; }
+.animator input { accent-color: #54dfad; }
+.animator .tool-row > input { flex-basis: 110px; }
+.animator .snippet { margin: 0; }
+.animator .chip-btn[aria-pressed=true] { border-color: #54dfad; color: #80efc6; }
+.keyline { margin: 0 9px; position: relative; height: 46px; background: repeating-linear-gradient(90deg,#81939c55 0 1px,transparent 1px 10%) 0 18px / 100% 9px no-repeat; }
+.keyline button { position: absolute; top: 0; transform: translateX(-50%) rotate(45deg); width: 13px; height: 13px; padding: 0; background: #688993; border: 1px solid #9aafba; border-radius: 3px; cursor: pointer; }
+.keyline button[aria-pressed=true], .keyline button:hover { background: #54dfad; border-color: #abffe0; z-index: 1; }
+.animator .keyline input { position: absolute; bottom: 0; left: -8px; width: calc(100% + 16px); margin: 0; }
+@media (max-width: 950px) {
+  .tab-buttons { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); }
+}

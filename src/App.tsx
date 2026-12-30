@@ -10,6 +10,7 @@ import { ConfigStudio } from './demo/ConfigStudio';
 import { CodeSnippet } from './demo/CodeSnippet';
 import { generateAvatar, updateEngineConfig, type PerformanceMode, type AvatarHandle, type Reaction } from './core';
 import { useAgentAvatar, useEngineConfig } from './react';
+import { AnimationBuilder, readAnimation } from './demo/AnimationBuilder';
 import { Timeline } from './demo/Timeline';
 import { readPreset } from './demo/preset';
 
@@ -44,22 +45,25 @@ export function App() {
     } catch { setMessage('Copy the preset link from your address bar.'); }
   }
 
-  const [activeTab, setActiveTab] = useState<'picker' | 'studio' | 'config' | 'timeline' | 'indev'>(() =>
+  const [activeTab, setActiveTab] = useState<'picker' | 'studio' | 'config' | 'animate' | 'timeline' | 'indev'>(() =>
     typeof window !== 'undefined' &&
     (window.location.hash === '#studio' || window.location.search.includes('studio'))
       ? 'studio'
       : typeof window !== 'undefined' &&
         (window.location.hash === '#config' || window.location.search.includes('config'))
         ? 'config'
-        : location.hash === '#indev' ? 'indev' : 'picker'
+        : location.hash === '#animate' ? 'animate' : location.hash === '#indev' ? 'indev' : 'picker'
   );
 
+  const editing = activeTab === 'animate';
+  const [previewHost, setPreviewHost] = useState<HTMLElement | null>(null);
+  const [draft, setDraft] = useState(readAnimation);
   const heroRef = useRef<AvatarHandle>(null);
   const heroHostRef = useRef<HTMLDivElement>(null);
 
   // Track pointer gaze for telemetry
   const liveGaze = useAvatarGaze(heroHostRef, {
-    enabled: activeTab !== 'indev',
+    enabled: !editing && activeTab !== 'indev',
     global: true,
     gazeScale: 0.5
   });
@@ -89,7 +93,8 @@ export function App() {
         <p className="subtitle">SVG avatar studio · React &amp; JavaScript</p>
       </header>
 
-      <aside className="preview-column">
+      <aside ref={setPreviewHost} className="preview-column">
+      {!editing && <>
       <div className="stage-card">
         <div
           ref={heroHostRef}
@@ -137,6 +142,7 @@ export function App() {
         {message && <small role="status">{message}</small>}
       </div>
       {!inDev && <CodeSnippet options={options} />}
+      </>}
       </aside>
       <main className="studio-column">
       <div className="stage-card">
@@ -162,11 +168,15 @@ export function App() {
           >
             Engine
           </button>
+          <button className={`tab-btn ${editing ? 'active' : ''}`}
+            onClick={() => setActiveTab('animate')}>Animate</button>
           <button className={`tab-btn ${activeTab === 'timeline' ? 'active' : ''}`}
             onClick={() => setActiveTab('timeline')}>Timeline</button>
           <button className={`tab-btn lab-tab ${inDev ? 'active' : ''}`}
             onClick={() => setActiveTab('indev')}>InDev</button>
         </div>
+        {editing && previewHost && <AnimationBuilder host={previewHost} options={options} draft={draft}
+          change={setDraft} frozen={frozen} enable={() => setAllowMotion(true)} />}
         {inDev && (frozen ? <p className="subtitle">Your system has reduced motion enabled. Use the preview control to play experiments.</p> : <InDev lab={lab} />)}
         {activeTab === 'timeline' && <Timeline onState={selectState} />}
 
@@ -192,7 +202,7 @@ export function App() {
         {activeTab === 'config' && <ConfigStudio />}
       </div>
 
-      {!inDev && <>
+      {!inDev && !editing && <>
       <BehaviorPanel state={agentState} selectState={selectState} expression={expression}
         setExpression={setExpression} reaction={reaction} react={type => {
           heroRef.current?.react(type);

@@ -1,0 +1,194 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { defineAnimation, type AnimationKeyframe, type AvatarOptions } from '../core';
+import { prepareAvatar } from '../core/avatar';
+import { renderSvgTree } from '../core/rasterizer/svg-renderer';
+import { patchSvg, saveBlob, toPNG } from '../react/svg';
+
+type Draft = { name: string; duration: number; keyframes: AnimationKeyframe[] };
+const example: Draft = { name: 'Spring hop', duration: 1.2, keyframes: [
+  { at: .18, lift: 0, squash: [1.18, .8], roll: -8 },
+  { at: .32, squash: [.91, 1.1] },
+  { at: .5, lift: .58, roll: 14, easing: 'easeOut' },
+  { at: .8, lift: 0, squash: [1.12, .87], roll: -4, easing: 'easeIn' }
+] };
+const storage = 'gb-avatars.animation.v1';
+export function readAnimation(): Draft {
+  try {
+    const saved = JSON.parse(localStorage.getItem(storage) ?? 'null');
+    if (saved && typeof saved.name === 'string') {
+      defineAnimation(saved);
+      return saved;
+    }
+  } catch { /* Storage may be disabled in offline previews. */ }
+  return example;
+}
+
+const controls = [
+  ['shift', 'Shift', -1, 1, .01], ['lift', 'Lift', -1, 1, .01],
+  ['pitch', 'Pitch', -360, 360, 1], ['yaw', 'Yaw', -360, 360, 1],
+  ['roll', 'Roll', -360, 360, 1], ['zoom', 'Zoom', .1, 2, .01],
+  ['width', 'Width', .1, 2, .01], ['height', 'Height', .1, 2, .01]
+] as const;
+const percent = (f: AnimationKeyframe) => Math.round(f.at * 100);
+const round = (n: number) => Math.round(n * 100) / 100;
+
+export function AnimationBuilder({ host, options, frozen, enable, draft, change }: {
+  host: HTMLElement; enable: () => void; options: AvatarOptions; frozen: boolean; draft: Draft; change: (next: Draft) => void;
+}) {
+  const [time, setTime] = useState(() => percent(draft.keyframes[Math.floor(draft.keyframes.length / 2)]));
+  const [playing, play] = useState(false);
+  const [loop, setLoop] = useState(true);
+  const [saved, setSaved] = useState(true);
+  const [feedback, setFeedback] = useState('');
+  const [previous, setPrevious] = useState<Draft>();
+  const gesture = useRef<Draft | undefined>(undefined);
+  const canvas = useRef<HTMLDivElement>(null);
+  const { duration, keyframes } = draft;
+  const name = draft.name.trim() || 'My animation';
+  const animation = useMemo(() => defineAnimation({ name, duration, keyframes }), [name, duration, keyframes]);
+  const preview = useMemo(() => {
+    const avatar = prepareAvatar({ ...options, state: undefined, size: 248, idPrefix: 'pose' });
+    const motion = avatar.create();
+    // Sample the same motion layer as poke(), keeping idle motion fixed while seeking.
+    let progress = 0;
+    motion.poke({ ...animation, evaluate: () => animation.evaluate(progress) });
+    return {
+      draw(el: HTMLElement, p: number) {
+        progress = p;
+        patchSvg(el, renderSvgTree(avatar.frame(motion), avatar.appearance, 248, 'pose'));
+      },
+      svg: () => avatar.svg(motion)
+    };
+  }, [animation, options]);
+  useEffect(() => { if (canvas.current) preview.draw(canvas.current, time / 100); }, [preview, time]);
+  useEffect(() => {
+    try { localStorage.setItem(storage, JSON.stringify({ ...draft, name })); setSaved(true); }
+    catch { setSaved(false); }
+    setFeedback('');
+  }, [draft]);
+  useEffect(() => {
+    if (frozen) play(false);
+    if (!playing || frozen) return;
+    let id: number;
+    let last = performance.now();
+    let position = time;
+    function tick(now: number) {
+      position += Math.min(100, now - last) / (duration * 10);
+      last = now;
+      if (position >= 100 && !loop) { setTime(100); play(false); return; }
+      position %= 100;
+      setTime(position);
+      id = requestAnimationFrame(tick);
+    }
+    id = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(id);
+  }, [playing, frozen, loop, duration]);
+
+  const cursor = Math.round(time);
+  const frame = keyframes.find(f => percent(f) === cursor);
+  const pose = animation.evaluate(cursor / 100);
+  const squash = pose.squash ?? [1, 1];
+  function seek(t: number) { play(false); setTime(Math.round(t)); }
+  function update(next: Draft, t = cursor) {
+    seek(t);
+    setPrevious(gesture.current ?? draft);
+    change(next);
+  }
+  function put(patch: Partial<AnimationKeyframe>) {
+    const next = { ...frame, at: cursor / 100, ...patch };
+    const frames = [...keyframes.filter(f => f !== frame), next].sort((a, b) => a.at - b.at);
+    update({ ...draft, keyframes: frames }, percent(next));
+  }
+  function capture() {
+    put({ shift: round(pose.shift ?? 0), lift: round(pose.lift ?? 0), pitch: round(pose.pitch ?? 0),
+      yaw: round(pose.yaw ?? 0), roll: round(pose.roll ?? 0), zoom: round(pose.zoom ?? 1),
+      squash: [round(squash[0]), round(squash[1])] });
+  }
+  const json = JSON.stringify({ name, duration, keyframes }, null, 2);
+  const code = "import { defineAnimation } from 'gb-avatars';\n\nexport const animation = defineAnimation(" + json + ");";
+  async function copy() {
+    try { await navigator.clipboard.writeText(code); setFeedback('Code copied'); }
+    catch { setFeedback('Select the code below to copy it.'); }
+  }
+  async function download(png: boolean) {
+    try {
+      const svg = preview.svg();
+      saveBlob(png ? await toPNG(svg, 512) : new Blob([svg], { type: 'image/svg+xml' }), png ? 'pose.png' : 'pose.svg');
+    } catch { setFeedback('Could not export this pose.'); }
+  }
+  return <section className="lab animator"
+    onPointerDown={event => {
+      if (event.target instanceof HTMLInputElement && event.target.type === 'range') gesture.current = draft;
+    }}
+    onPointerUp={() => { gesture.current = undefined; }}
+    onPointerCancel={() => { gesture.current = undefined; }}
+    onBlur={() => { gesture.current = undefined; }}>
+    {createPortal(<div className="stage-card">
+      <div className="avatar-stage pose-stage"><div ref={canvas} className="avatar-host" role="img" aria-label="Animation preview" /></div>
+      <div className="tool-row"><span className="live-state">{name}</span>
+        <output>{(time * duration / 100).toFixed(2)} / {duration.toFixed(2)} s</output></div>
+      <div className="tool-row">
+        <button className="chip-btn" onClick={() => download(false)}>Save SVG</button>
+        <button className="chip-btn" onClick={() => download(true)}>Save PNG</button>
+      </div>
+    </div>, host)}
+    <div className="section-head"><h2>Animation builder</h2><span>{saved ? 'Saved locally' : 'Session only'}</span></div>
+    <div className="tool-row">
+      <input aria-label="Animation name" maxLength={48} value={draft.name} placeholder="My animation"
+        onChange={e => update({ ...draft, name: e.target.value })} />
+      <button className="chip-btn" disabled={!previous} onClick={() => previous && update(previous)}>Undo / redo</button>
+      <button className="chip-btn" onClick={() => update({ name: 'My animation', duration: 1, keyframes: [{ at: .5, lift: 0 }] }, 50)}>New</button>
+    </div>
+    <div className="lab-player">
+      <div className="tool-row">
+        <button className="chip-btn active" disabled={frozen} onClick={() => {
+          if (playing) seek(time);
+          else { if (time >= 100) setTime(0); play(true); }
+        }}>{playing ? 'Pause' : 'Play'}</button>
+        <button className="chip-btn" onClick={() => seek(0)}>Rewind</button>
+        <button className="chip-btn" aria-pressed={loop} onClick={() => setLoop(!loop)}>Loop</button>
+      </div>
+      {frozen && <button className="chip-btn" onClick={enable}>Enable motion in preview</button>}
+      <label>Duration<input type="range" min=".2" max="10" step=".1" value={duration}
+        onChange={e => update({ ...draft, duration: +e.target.value })}/><output>{duration.toFixed(1)} s</output></label>
+      <div className="section-head"><strong>Keyframes · {keyframes.length}</strong><span>{cursor}%</span></div>
+      <div className="keyline">
+        {keyframes.map(f => <button key={f.at} aria-label={'Keyframe ' + percent(f) + '%'}
+          aria-pressed={frame === f} style={{ left: percent(f) + '%' }} onClick={() => seek(percent(f))}/>)}
+        <input aria-label="Playhead" type="range" min="0" max="100" value={cursor} onChange={e => seek(+e.target.value)} />
+      </div>
+      <div className="tool-row">
+        <button className="chip-btn" disabled={!!frame} onClick={capture}>+ Keyframe</button>
+        <button className="chip-btn" disabled={!frame || keyframes.length === 1}
+          onClick={() => update({ ...draft, keyframes: keyframes.filter(f => f !== frame) })}>Remove</button>
+        <select aria-label="Easing" disabled={!frame} value={frame?.easing ?? 'easeInOut'}
+          onChange={e => put({ easing: e.target.value as AnimationKeyframe['easing'] })}>
+          {['easeInOut', 'easeIn', 'easeOut', 'linear', 'step'].map(v => <option key={v}>{v}</option>)}
+        </select>
+      </div>
+    </div>
+    <label>Frame time<input disabled={!frame || playing} type="range" min="0" max="100" value={cursor} onChange={e => {
+      const t = +e.target.value;
+      if (!keyframes.some(f => percent(f) === t)) put({ at: t / 100 });
+    }}/><output>{cursor}%</output></label>
+    <div className="section-head"><strong>Pose</strong><span>Editing a slider sets a keyframe</span></div>
+    {controls.map(([key, title, min, max, step]) => {
+      const value = key === 'width' ? squash[0] : key === 'height' ? squash[1] : pose[key] ?? (key === 'zoom' ? 1 : 0);
+      return <label key={key}>{title}<input type="range" min={min} max={max} step={step} value={round(value)}
+        onChange={e => {
+          const v = +e.target.value;
+          if (key === 'width') put({ squash: [v, round(squash[1])] });
+          else if (key === 'height') put({ squash: [round(squash[0]), v] });
+          else put({ [key]: v });
+        }}/><output>{step === 1 ? Math.round(value) + '°' : value.toFixed(2)}</output></label>;
+    })}
+    <div className="tool-row">
+      <button className="chip-btn" onClick={() => update(example, 50)}>Load example</button>
+      <button className="chip-btn" onClick={() => saveBlob(new Blob([json], { type: 'application/json' }), 'animation.json')}>Save JSON</button>
+      <button className="chip-btn active" onClick={copy}>Copy code</button>
+    </div>
+    {feedback && <small role="status">{feedback}</small>}
+    <pre className="snippet"><code>{code}</code></pre>
+  </section>;
+}
