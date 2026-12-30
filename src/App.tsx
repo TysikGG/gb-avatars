@@ -151,7 +151,7 @@ export function App() {
         {message && <small role="status">{message}</small>}
       </div>
       {library ? <CodeSnippet key="motion" options={heroOptions}
-        preset={{ id: lab.item.id, speed: lab.speed, intensity: lab.strength }} /> : <CodeSnippet options={options} />}
+        preset={{ id: lab.item.id, speed: lab.speed, intensity: lab.strength }} /> : <CodeSnippet options={options} still={mode === 'static'} />}
       </>}
       </aside>
       <main className="studio-column">

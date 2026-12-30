@@ -17,6 +17,10 @@ The preview workflow saves a benchmark JSON file with each artifact. Compare run
 
 For the geometry optimization, the projected output was compared with the general polygon implementation over 36 gaze positions and 50 rotations per shape. All 3,440 comparisons matched exactly.
 
+## Repeated server rendering
+
+After building the library, run `npm run bench:ssr`. It renders all 40 built-in shapes as a list of 96 px idle SVGs with stable seeds and IDs. Each of nine rounds measures 60 renders after one warm-up per mode, alternating which mode goes first. The preview artifact includes the median time per list in `ssr.json`. This measures repeated requests for identical avatars. Cold cache misses, unique IDs and one-off renders have different costs.
+
 ## Package size
 
 Run `npm run build:lib` followed by `npm run --silent size` to print the same report as the CI artifact's `size.json`. All values are bytes.

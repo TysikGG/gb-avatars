@@ -1,9 +1,9 @@
 import { svgContainer } from './svg-container.js';
 import type { CSSProperties } from 'react';
 import { generateSVG } from './svg.js';
-import type { AvatarOptions } from './core/types.js';
+import type { StaticOptions } from './core/svg-cache.js';
 
-export interface StaticAvatarProps extends AvatarOptions {
+export interface StaticAvatarProps extends StaticOptions {
   className?: string;
   style?: CSSProperties;
   'aria-label'?: string;

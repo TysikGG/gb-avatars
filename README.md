@@ -5,7 +5,7 @@ Create expressive, animated SVG avatars in React or generate an SVG string in Ja
 ## Install
 
 ```sh
-npm install gb-avatars@^2.1
+npm install gb-avatars@^2
 ```
 
 React components require React and React DOM 18 or 19. The core and motion catalog work independently of React. All entry points provide ESM, CommonJS and TypeScript declarations.
@@ -36,7 +36,7 @@ export function Assistant() {
 
 Without a seed, each avatar starts as the same green Sparkle with black eyes. String and numeric seeds select a repeatable appearance. Explicit shape, color, eye color and eye spacing take precedence. Seeds are for visual variety and can collide. The original seed palette stays fixed at 26 shapes so existing identities remain stable. Pick any of the 40 shapes explicitly using `ALL_BUILTIN_SHAPES`.
 
-## Smaller bundles in 2.1
+## Smaller bundles
 
 Existing imports keep the full shape catalog. For just a stable appearance, import the generator directly.
 
@@ -88,6 +88,8 @@ export function Badge() {
   return <StaticAvatar shape="bunny" size={48} idPrefix="account-badge" aria-label="Account" />
 }
 ```
+
+On the server, `generateSVG` and `StaticAvatar` reuse identical SVGs across renders. The cache holds up to 256 entries per module instance. Inline SVG paths bypass it. Use `cache: false` or `<StaticAvatar cache={false} />` for one-off renders or when you want to avoid retaining output between requests. Browser caching is opt-in with `cache: true`. Call `clearSVGCache()` from `gb-avatars/svg` or `gb-avatars/lite` to empty the shared cache.
 
 StaticAvatar wraps an SVG in a span. It is hidden from assistive technology unless labeled. For interactive React, call the ref to save the **current pose**.
 
@@ -263,13 +265,11 @@ Use one closed silhouette. Simplify compound paths, transforms and arcs before e
 | Motion | Preview the library or create your own animation in the keyframe editor. |
 | Settings | Tune gaze, physics, timing, eyes and geometry. Reset a section or copy the configuration. |
 
+The code panel selects the React Lite entry and imports the installer for the current shape, including one chosen by seed. Regenerate the snippet when changing the shape or seed. For arbitrary runtime seeds, use the full catalog. Static mode exports `StaticAvatar`. Static React and JavaScript snippets use the full still renderer when a state sets the pose. Library presets include a playback example.
+
 In the keyframe editor, seek and adjust a slider to set a key. Drag markers or use Left and Right to move by 1%, holding Shift for 5%. Neighbors cannot cross. Use Clear face key to remove the face tracks at the cursor. The zoom buttons affect only the preview. The current draft is saved locally when storage is available.
 
 Save JSON exports the editor project. Import JSON accepts this format with a name up to 48 characters, a duration of 0.2–10 seconds, whole percentage key times and values within the sliders' ranges. Files are limited to 128 KiB. Invalid imports leave the draft intact. Undo / redo restores the previous edit. Avatar presets, library settings and JavaScript functions are separate formats.
-
-## Upgrading from 2.0
-
-Seed mappings and entry points are preserved. The renderer stores some contour coordinates and animation values at lower precision. Serialized path strings may change slightly. Rebuild both sides of an SSR application together to keep their markup consistent.
 
 ## Upgrading from 1.1
 
@@ -288,9 +288,10 @@ npm run size
 npx playwright install chromium firefox webkit
 npm run test:matrix
 npm run bench
+npm run bench:ssr
 ```
 
-Verification builds the package and standalone studio, checks package exports, runs the README examples through TypeScript and exercises the UI in Chrome. The matrix compares built-in shapes, a custom contour and fallback shapes to Node and tests React hydration. Run `npm run size` after building the library to measure the npm archive and minified browser imports with React excluded. Run benchmarks on an idle machine after building. See [rendering and engine settings](docs/architecture.md) for units, defaults and measurement details.
+Verification builds the package and standalone studio, checks package exports, runs the README examples through TypeScript, checks 110 visual samples and exercises the UI in Chrome. The matrix compares built-in shapes, a custom contour and fallback shapes to Node and tests React hydration. Run `npm run size` after building the library to measure the npm archive and minified browser imports with React excluded. Run benchmarks on an idle machine after building. See [rendering and engine settings](docs/architecture.md) for units, defaults and measurement details.
 
 ## Attribution and license
 

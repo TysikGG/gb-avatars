@@ -6,14 +6,14 @@ import { computeGazeOrientation } from './physics/gaze.js';
 import { computeBlend } from './physics/spring.js';
 import { quatFromEuler, DEG2RAD } from './math/quat.js';
 import { clamp } from './math/easing.js';
-import type { AvatarOptions } from './types.js';
+import { cachedSVG, type StaticOptions } from './svg-cache.js';
 
 // Match the initial interactive frame. Only face transitions and gaze smoothing
 // need the warm-up interval. Geometry and numeric tracks are evaluated once.
 export const initialSteps = 15;
 export const initialStepTime = 0.016;
 
-export function stillContext(options: AvatarOptions) {
+export function stillContext(options: StaticOptions) {
   const appearance = prepareAppearance(options);
   const { config } = appearance;
   const dt = Math.min(initialStepTime, config.motion.maxStepDt);
@@ -56,8 +56,13 @@ export function paintStill(context: ReturnType<typeof stillContext>, pose?: Stil
   }, appearance, size, id);
 }
 
-export function renderPortrait(options: Omit<AvatarOptions, 'state'> = {}) {
-  const context = stillContext(options);
+export function renderPortrait(options: Omit<StaticOptions, 'state'> = {}) {
+  // Plain JS callers may pass a state to Lite. Keep portrait and clip keys separate.
+  return cachedSVG(stillContext({ ...options, state: undefined }), paintPortrait);
+}
+
+function paintPortrait(context: ReturnType<typeof stillContext>) {
+  const { options } = context;
   if (options.expression && options.expression !== 'auto') {
     context.face.morph(normalizeExpression(options.expression));
     for (let i = 0; i < initialSteps; i++) context.face.step(context.dt);

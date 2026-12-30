@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { makeSnippet } from '../src/demo/snippet.ts';
 import { build } from 'esbuild';
 import { gzipSync } from 'node:zlib';
 import { createRequire } from 'node:module';
@@ -12,7 +13,7 @@ import { StaticAvatar } from 'gb-avatars/static';
 // test process must not pre-register missing shapes in a selective build.
 async function consumer(contents, maxGzip) {
   const { outputFiles: [file] } = await build({
-    stdin: { contents, resolveDir: process.cwd() },
+    stdin: { contents, resolveDir: process.cwd(), loader: 'tsx' }, jsx: 'automatic',
     bundle: true, minify: true, write: false, platform: 'browser', target: 'es2020',
     format: 'cjs', external: ['react', 'react-dom']
   });
@@ -86,3 +87,31 @@ for (const [name, clip] of Object.entries(RECIPES_CLIPS)) {
   }
 }
 console.log('Verified isolated consumer bundles, all shape installers and', count, 'initial frames');
+
+// Compile and run the actual Studio output without the full shape registry.
+for (const props of [
+  { options: { seed: 'alex', state: 'idle' } },
+  { options: { shape: 'bunny', seed: 0, state: 'thinking' } },
+  { options: { shape: 'ghost', state: 'working' }, still: true },
+  { options: { shape: 'heart' }, still: true },
+  { options: { shape: 'M0 0 L40 0 L20 60 Z' } },
+  { options: { shape: 'bunny' }, preset: { id: 'wave', speed: 1.5, intensity: 1 } },
+  { options: {} }
+]) {
+  props.options.idPrefix = 'studio';
+  const expected = generateSVG(props.options);
+  const react = await consumer(makeSnippet('React', props).code, 65000);
+  assert.ok(renderToString(createElement(react.api.MyBot)).includes(expected), JSON.stringify(props));
+  const { code, data } = makeSnippet('JavaScript', props);
+  assert.equal(makeSnippet('JSON', props).code, data);
+  if (props.preset) {
+    const { api } = await consumer(code, 30000);
+    let movement;
+    api.play({ poke(value) { movement = value; } });
+    assert.ok(movement.duration > 0);
+  } else {
+    const js = await consumer(code + '\nexport { svg };', 65000);
+    assert.equal(js.api.svg, expected);
+  }
+}
+console.log('Verified React and JavaScript Studio exports in isolation');

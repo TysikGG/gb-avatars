@@ -1,3 +1,4 @@
+import { clearSVGCache } from './svg-cache.js';
 import { canonicalShape as engineCanonicalShape } from './geometry/shapes-table.js';
 import { hasShape, registerCustomShape as engineRegisterCustomShape } from './rasterizer/svg-renderer.js';
 import { normalizeSvgPathToMotionLab, extractPathFromSvg } from './svg-normalizer.js';
@@ -61,6 +62,7 @@ export function registerCustomShape(name: string, options: CustomShapeOptions): 
 
   const shapeName = engineRegisterCustomShape(name, shapeOptions);
 
+  clearSVGCache();
   if (!options.isInternal) {
     customShapesRegistry.set(shapeName, {
       name: shapeName,

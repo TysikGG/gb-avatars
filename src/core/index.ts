@@ -116,3 +116,4 @@ export type {
 export { generateAvatar, type GeneratedAvatar } from './seed.js';
 export { generateSVG } from './snapshot.js';
 export { REACTIONS, type Reaction } from './motion/behavior.js';
+export { clearSVGCache, type StaticOptions } from './svg-cache.js';

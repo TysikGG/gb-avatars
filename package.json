@@ -1,6 +1,6 @@
 {
   "name": "gb-avatars",
-  "version": "2.1.0",
+  "version": "2.0.0",
   "description": "Interactive procedural 3D vector avatar engine and React component with pure CPU SVG rasterization, dynamic perspective eye tracking, and spring physics. No WebGL. Only PNG export needs canvas.",
   "type": "module",
   "main": "./lib/index.cjs",
@@ -76,15 +76,17 @@
     "build:pages": "tsc && vite build",
     "build:lib": "rm -rf lib && tsc -p tsconfig.lib.json && vite build --config vite.config.lib.ts",
     "preview": "vite preview",
-    "test": "npx tsx test/engine.test.ts && npx tsx test/golden-master.test.ts && npx tsx test/modules.test.ts && npx tsx test/custom-animations.test.ts && npx tsx test/config.test.ts && npx tsx test/states.test.ts && tsx test/behavior.test.ts && node test/release.mjs",
+    "test": "npx tsx test/engine.test.ts && npx tsx test/golden-master.test.ts && npx tsx test/modules.test.ts && npx tsx test/custom-animations.test.ts && npx tsx test/config.test.ts && npx tsx test/states.test.ts && tsx test/behavior.test.ts && tsx test/cache.test.ts && node test/release.mjs",
     "typecheck": "tsc --noEmit",
     "prepublishOnly": "npm test && npm run build:lib",
     "build:preview": "tsc && vite build --mode preview",
-    "verify:preview": "npm run build:lib && npm run test:package && npm run test:docs && npm run build:preview && node test/browser.mjs",
-    "test:package": "node test/package.mjs && node test/bundles.mjs",
+    "verify:preview": "npm run build:lib && npm run test:package && npm run test:docs && npm run test:visual && npm run build:preview && node test/browser.mjs",
+    "test:package": "node test/package.mjs && tsx test/bundles.mjs",
+    "test:visual": "node test/visual.mjs",
     "test:docs": "node test/docs.mjs",
     "test:matrix": "node test/matrix.mjs",
     "size": "node scripts/size.mjs",
+    "bench:ssr": "node scripts/bench-ssr.mjs",
     "bench": "node test/browser.mjs --bench"
   },
   "publishConfig": {

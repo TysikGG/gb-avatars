@@ -117,6 +117,7 @@ try {
     await expect(performanceMode).toHaveValue(mode);
   }
   const staticSvg = page.locator('.avatar-stage svg');
+  await expect(page.locator('.snippet')).toContainText("from 'gb-avatars/static'");
   const stopped = await staticSvg.innerHTML();
   await page.mouse.move(17, 91);
   await page.waitForTimeout(140);
@@ -125,12 +126,23 @@ try {
   await page.getByLabel('Seed', { exact: true }).fill('alex');
   await expect(hero.locator('svg use').last()).toHaveAttribute('fill', '#9159FE');
   await expect(page.locator('pre')).toContainText('alex');
+  const snippet = page.locator('.snippet');
+  await expect(snippet).toContainText("from 'gb-avatars/lite/react'");
+  await expect(snippet).toContainText('egg();');
   const button = name => page.getByRole('button', { name, exact: true });
   await expect(page.locator('.tab-buttons button')).toHaveText(['Avatar', 'Behavior', 'Motion', 'Settings']);
   await expect(button('InDev')).toHaveCount(0);
   await expect(page.locator('.shape-grid button')).toHaveCount(40);
   await button('Characters').click();
   await button('bunny').click();
+  await expect(snippet).toContainText('bunny();');
+  await expect(snippet).not.toContainText('egg();');
+  const format = page.getByLabel('Export format');
+  await format.selectOption('JavaScript');
+  await expect(snippet).toContainText("from 'gb-avatars/svg'");
+  await format.selectOption('JSON');
+  await expect(snippet).not.toContainText('import');
+  await format.selectOption('React');
   await expect(page.locator('.snippet')).toContainText('"shape": "bunny"');
   await button('Behavior').click();
   await button('Sequence').click();
@@ -315,6 +327,7 @@ try {
     await expect(page.locator('.snippet')).toContainText('"shape": "bunny"');
   }
   await svgInput.fill('M0 0 L70 0 L30 80 Z');
+  await expect(snippet).not.toContainText('gb-avatars/shapes');
   await expect(hero.locator('svg path').first()).toBeAttached();
   await button('Shapes & color').click();
   await page.setViewportSize({ width: 375, height: 812 });

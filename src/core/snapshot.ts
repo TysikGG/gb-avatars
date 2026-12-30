@@ -6,15 +6,17 @@ import { sampleTrack } from './motion/sampling.js';
 import { createPRNG, shuffleClips } from './states/sequence.js';
 import { RECIPES_CLIPS, RECIPES_STATES } from './states/recipes.js';
 import { clamp } from './math/easing.js';
-import type { AvatarOptions } from './types.js';
+import { cachedSVG, type StaticOptions } from './svg-cache.js';
 
 /** Sample the initial pose without constructing a player, timers or a state machine. */
-export function generateSVG(options: AvatarOptions = {}): string {
+export function generateSVG(options: StaticOptions = {}): string {
   installCatalog();
-  const state = options.state;
-  if (!state) return renderPortrait(options);
+  return options.state ? cachedSVG(stillContext(options), paintState) : renderPortrait(options);
+}
 
-  const context = stillContext(options);
+function paintState(context: ReturnType<typeof stillContext>) {
+  const { options } = context;
+  const state = options.state!;
   const { config, dt, seed, face } = context;
   const recipe = RECIPES_STATES[state] ?? RECIPES_STATES.idle;
   const random = createPRNG(seed);

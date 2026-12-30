@@ -19,12 +19,12 @@ jobs:
       id-token: write
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7.0.1
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7.2.0
         with:
-          node-version: 20
+          node-version: 24
           registry-url: 'https://registry.npmjs.org'
 
       - name: Install dependencies
@@ -38,6 +38,15 @@ jobs:
 
       - name: Verify the packed library and README examples
         run: npm run test:package && npm run test:docs
+
+      - run: npm run test:visual
+      - name: Save visual regression images
+        if: failure()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: visual-regression
+          path: test-results/visual
+          if-no-files-found: ignore
 
       - name: Check published versions
         id: registry

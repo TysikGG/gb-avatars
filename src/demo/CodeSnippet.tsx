@@ -1,43 +1,13 @@
 import { CodePanel, HighlightedCode } from './HighlightedCode';
 import { useState } from 'react';
 import { saveBlob } from '../react/svg';
-import type { AvatarOptions } from '../core';
+import { makeSnippet, type SnippetProps } from './snippet';
 
-interface SnippetProps {
-  options: AvatarOptions;
-  preset?: { id: string; speed: number; intensity: number };
-}
-
-export function CodeSnippet({ options, preset }: SnippetProps) {
+export function CodeSnippet(props: SnippetProps) {
+  const { preset } = props;
   const [format, setFormat] = useState('React');
   const [message, setMessage] = useState('Copy');
-  const json = JSON.stringify(options, null, 2);
-  const props = ['sleeping', 'showcase', 'turntable'].includes(options.state ?? '') ? '' : ' isFollowingPointer';
-  const data = preset ? JSON.stringify({ avatar: options, motion: preset }, null, 2) : json;
-  const motion = preset ? `import { createMotionPreset } from 'gb-avatars/motions';
-
-const movement = createMotionPreset('${preset.id}', {
-  speed: ${preset.speed},
-  intensity: ${preset.intensity}
-});` : '';
-  let code = data;
-  if (format === 'React') {
-    const trigger = preset ? ' pokeOnClick={movement}' : props;
-    code = `import { Avatar } from 'gb-avatars';
-${motion ? motion + '\n' : ''}
-export function MyBot() {
-  return <Avatar${trigger} {...${json}} />;
-}`;
-  } else if (format === 'JavaScript') {
-    code = preset ? `${motion}
-
-// Pass your avatar ref's current value or a Core motion instance.
-export function play(avatar) {
-  avatar.poke(movement);
-}` : `import { generateSVG } from 'gb-avatars/core';
-
-const svg = generateSVG(${json});`;
-  }
+  const { code, data } = makeSnippet(format, props);
   async function copy() {
     try {
       await navigator.clipboard.writeText(code);

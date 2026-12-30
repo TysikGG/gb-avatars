@@ -42,11 +42,12 @@ try {
   run('npm', ['install', '--offline', '--ignore-scripts', '--no-audit', '--no-fund', './' + tarball]);
   writeFileSync(join(dir, 'check.ts'), `
     import { generateAvatar } from 'gb-avatars/seed';
-    import { generateSVG as snapshot } from 'gb-avatars/svg';
+    import { generateSVG as snapshot, clearSVGCache } from 'gb-avatars/svg';
     import { generateSVG as portrait } from 'gb-avatars/lite';
     import { bunny } from 'gb-avatars/shapes';
     const options = { ...generateAvatar('alex'), shape: bunny() };
-    if (portrait(options) !== snapshot(options)) throw Error('Selective shape mismatch');
+    clearSVGCache();
+    if (portrait({ ...options, cache: false }) !== snapshot({ ...options, cache: true })) throw Error('Selective shape mismatch');
     import { createMotionPreset } from 'gb-avatars/motions';
     if (createMotionPreset('phase-shift', { speed: 2 }).duration !== 1.15) throw Error('Motion preset failed');
     import { generateSVG, hasAnimation, createSpring } from 'gb-avatars/core';

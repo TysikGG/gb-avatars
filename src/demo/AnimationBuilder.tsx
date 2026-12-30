@@ -150,7 +150,7 @@ export function AnimationBuilder({ host, options, frozen, enable, draft, change 
       squash: [round(squash[0]), round(squash[1])] });
   }
   const json = JSON.stringify({ name, duration, keyframes }, null, 2);
-  const code = "import { defineAnimation } from 'gb-avatars';\n\nexport const animation = defineAnimation(" + json + ");";
+  const code = "import { defineAnimation } from 'gb-avatars/core';\n\nexport const animation = defineAnimation(" + json + ");";
   async function copy() {
     try { await navigator.clipboard.writeText(code); setFeedback('Code copied'); }
     catch { setFeedback('Select the code below to copy it.'); }
