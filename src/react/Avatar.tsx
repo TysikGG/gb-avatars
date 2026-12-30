@@ -40,7 +40,7 @@ const limits = { quality: Infinity, balanced: 30, eco: 15, auto: 60, static: 0 }
 export const Avatar = forwardRef<AvatarHandle, AvatarProps>(function Avatar(props, ref) {
   const {
     shape, svg, seed, scale, eyeGap, eyeShiftY, color, eyeColor, size = 120,
-    state, expression = 'auto', onReactionEnd, isFollowingPointer = false, lookAt = null,
+    state, stateRevision = 0, expression = 'auto', onReactionEnd, isFollowingPointer = false, lookAt = null,
     isStatic, autoBlink = true, interactive = true, pokeOnClick = 'spin',
     onPoke, onStateChange, onReady, onAnimationStart, onAnimationEnd, onSettled, onBlink,
     config, idPrefix, performance = 'auto', fps, pauseWhenHidden = true,
@@ -73,7 +73,7 @@ export const Avatar = forwardRef<AvatarHandle, AvatarProps>(function Avatar(prop
   }), [seed, configKey]);
   const hasManualGaze = !!lookAt;
   const [initial] = useState(() => ({ __html: prepared.svg(motion) }));
-  const previous = useRef({ motion, prepared, state, expression, x, y, isFollowingPointer });
+  const previous = useRef({ motion, prepared, state, stateRevision, expression, x, y, isFollowingPointer });
   const settled = useRef(motion.isSettled);
   const draw = () => {
     if (!canvas.current) return;
@@ -88,18 +88,21 @@ export const Avatar = forwardRef<AvatarHandle, AvatarProps>(function Avatar(prop
     const prev = previous.current;
     const same = prev.motion === motion;
     if (same && prev.prepared.body !== prepared.body) motion.setBody(prepared.body, { isInstant: true });
-    if (same && prev.state !== state && state && motion.state !== state) motion.setState?.(state);
+    const replay = prev.stateRevision !== stateRevision;
+    if (same && (replay || (prev.state !== state && motion.state !== (state ?? 'idle')))) {
+      motion.setState?.(state ?? 'idle');
+    }
     if (same && prev.expression !== expression) motion.setExpression(expression === 'auto' ? 'auto' : normalizeExpression(expression));
     motion.setGazeAlways?.(isFollowingPointer || !!lookAt);
     if (same && (prev.x !== x || prev.y !== y || prev.isFollowingPointer !== isFollowingPointer)) {
       motion.setGaze(lookAt);
     }
-    if (frozen && same && (prev.expression !== expression || prev.state !== state || prev.x !== x || prev.y !== y)) {
+    if (frozen && same && (replay || prev.expression !== expression || prev.state !== state || prev.x !== x || prev.y !== y)) {
       for (let i = 0; i < 15; i++) motion.advance(0.016);
     }
-    if (!same || prev.prepared !== prepared || prepared.body.startsWith('svg_')) draw();
-    previous.current = { motion, prepared, state, expression, x, y, isFollowingPointer };
-  }, [motion, prepared, isFollowingPointer, frozen]);
+    if (!same || replay || prev.prepared !== prepared || prepared.body.startsWith('svg_')) draw();
+    previous.current = { motion, prepared, state, stateRevision, expression, x, y, isFollowingPointer };
+  }, [motion, prepared, isFollowingPointer, frozen, stateRevision]);
 
   useEffect(() => { latest.current.onReady?.(motion); }, [motion]);
 

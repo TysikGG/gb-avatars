@@ -28,7 +28,10 @@ for (const path of ['gb-avatars', 'gb-avatars/core', 'gb-avatars/react', 'gb-ava
 }
 const dir = mkdtempSync(join(tmpdir(), 'gb-package-'));
 try {
-  const tarball = execFileSync('npm', ['pack', '--silent', '--pack-destination', dir], { encoding: 'utf8' }).trim();
+  const [pack] = JSON.parse(execFileSync('npm', ['pack', '--json', '--pack-destination', dir], { encoding: 'utf8' }));
+  const tarball = pack.filename;
+  console.log('Pack:', pack.size, 'bytes compressed,', pack.unpackedSize, 'bytes unpacked');
+  assert.ok(pack.size < 205000 && pack.unpackedSize < 570000, 'Inspect changes to package size');
   const run = (bin, args) => execFileSync(bin, args, { cwd: dir, stdio: 'inherit' });
   writeFileSync(join(dir, 'package.json'), '{"type":"module","private":true}');
   run('npm', ['install', '--offline', '--ignore-scripts', '--no-audit', '--no-fund', './' + tarball]);

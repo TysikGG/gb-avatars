@@ -92,6 +92,9 @@ export type PokeType =
   | (string & {});
 
 export interface AnimationResult {
+  expression?: Expression | 'auto';
+  gaze?: [number, number];
+  lids?: number;
   shift?: number; // Horizontal offset in model units
   zoom?: number; // Relative scale
   pitch?: number; // Euler X angle in degrees
@@ -213,6 +216,8 @@ export interface AvatarOptions {
 }
 
 export interface AvatarProps extends AvatarOptions {
+  /** Increment to restart the current state. */
+  stateRevision?: number;
   isFollowingPointer?: boolean;
   onReactionEnd?: (type: Reaction) => void;
   performance?: PerformanceMode;

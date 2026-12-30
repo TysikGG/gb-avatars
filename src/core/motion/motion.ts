@@ -817,6 +817,13 @@ export function createMotion(options: MotionOptions = {}): MotionInstance {
         squashScale[1] * pokeOffset.squash[1]
       ];
 
+      if (!reaction && pokeOffset.gaze) {
+        const look = computeGazeOrientation(currentBody, ...pokeOffset.gaze, config().gaze);
+        targetRot[0] += look.rx;
+        targetRot[1] += look.ry;
+        targetPos[0] += look.px;
+        targetPos[1] += look.py;
+      }
       const layers = [pose];
       if (reaction) {
         const definition = REACTIONS[reaction.type];
@@ -833,8 +840,9 @@ export function createMotion(options: MotionOptions = {}): MotionInstance {
         targetSquash[1] *= layer.squash?.[1] ?? 1;
         zoom *= layer.zoom ?? 1;
       }
-      const lids = getLids();
-      const eyes = exprState.eyes();
+      const lids = reaction ? getLids() : pokeOffset.lids ?? getLids();
+      const face = !reaction && pokeOffset.expression;
+      const eyes = face && face !== 'auto' ? RUNTIME_EXPRESSION_EYES[face] ?? exprState.eyes() : exprState.eyes();
       let quat = quatFromEuler(
         targetRot[0] * DEG2RAD,
         targetRot[1] * DEG2RAD,
@@ -857,6 +865,7 @@ export function createMotion(options: MotionOptions = {}): MotionInstance {
       lastPose = { quat, offset: targetPos, squash: targetSquash, zoom };
       return {
         body: currentBody,
+        renderConfig: config(),
         quat,
         zoom,
         offset: targetPos,

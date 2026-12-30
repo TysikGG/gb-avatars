@@ -1,5 +1,7 @@
 import type { SvgNode } from '../core/rasterizer/svg-renderer.js';
 
+const previousAttrs = new WeakMap<Element, SvgNode['attrs']>();
+
 export function patchSvg(parent: Element, tree: SvgNode, index = 0) {
   let el = parent.children[index];
   if (!el || el.localName !== tree.tag) {
@@ -8,13 +10,17 @@ export function patchSvg(parent: Element, tree: SvgNode, index = 0) {
     else parent.appendChild(next);
     el = next;
   }
-  for (let i = el.attributes.length - 1; i >= 0; i--) {
-    const name = el.attributes[i].name;
-    if (!(name in tree.attrs)) el.removeAttribute(name);
+  const previous = previousAttrs.get(el);
+  if (previous) {
+    for (const name in previous) if (!(name in tree.attrs)) el.removeAttribute(name);
+  } else {
+    for (const name of el.getAttributeNames()) if (!(name in tree.attrs)) el.removeAttribute(name);
   }
-  for (const [name, value] of Object.entries(tree.attrs)) {
-    if (el.getAttribute(name) !== String(value)) el.setAttribute(name, String(value));
+  for (const name in tree.attrs) {
+    const value = tree.attrs[name];
+    if (previous?.[name] !== value) el.setAttribute(name, String(value));
   }
+  previousAttrs.set(el, tree.attrs);
   while (el.children.length > tree.children.length) el.lastElementChild!.remove();
   tree.children.forEach((child, i) => patchSvg(el, child, i));
 }

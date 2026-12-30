@@ -129,7 +129,7 @@ export function App() {
           <span className="live-state" aria-live="polite">{library ? lab.item.name : timing.label ?? reaction ?? agentState}</span>
           {timing.label && <button className="chip-btn" onClick={() => timing.show()}>Exit preview</button>}
           {!library && <select aria-label="Performance" value={mode} onChange={e => setMode(e.target.value as PerformanceMode)}>
-            {['auto', 'quality', 'balanced', 'eco', 'static'].map(value => <option key={value}>{value === 'auto' ? 'Auto FPS' : value.charAt(0).toUpperCase() + value.slice(1)}</option>)}
+            {['auto', 'quality', 'balanced', 'eco', 'static'].map(value => <option key={value} value={value}>{value === 'auto' ? 'Auto FPS' : value.charAt(0).toUpperCase() + value.slice(1)}</option>)}
           </select>}
         </div>
         <div className="tool-row">

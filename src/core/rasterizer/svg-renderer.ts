@@ -11,10 +11,11 @@
  */
 
 import type { Appearance } from "../types.js";
-import { canonicalShape, SHAPE_EYE_LAYOUTS } from "../geometry/shapes-table.js";
+import { canonicalShape, configuredEyeLayout, SHAPE_EYE_LAYOUTS } from "../geometry/shapes-table.js";
 import { createAppearance } from "../geometry/palette.js";
 import { computeGaze } from "../physics/gaze.js";
-import { registerCustomShape as registerExtrusionShape } from "../mesh/extrusion.js";
+import { RUNTIME_EXPRESSION_EYES } from "../geometry/expressions.js";
+import { getEngineConfig, DEFAULT_ENGINE_CONFIG } from "../config.js";
 import { getPokeDuration, computePokesOffset } from "../physics/pokes.js";
 import { registerAnimation, getRegisteredAnimations } from "../animations/registry.js";
 var zt = [`blob`, `cloud`, `square`, `sparkle`, `clover`, `heart`, `flower`, `teardrop`, `tablet`, `wedge`, `house`, `star`, `hex`];
@@ -491,25 +492,27 @@ var Va = 0.57;
 var Ha = 0.64;
 var Ua = 0.04;
 var Wa = 0.12;
-var Ga = 11;
 var Ka = 18;
-var qa = 48;
-var Ja = 10;
-var Ya = 64;
 var Xa = { on: false, oval: false, width: 0, height: 0, tilt: 0, cx: 0, cy: 0 };
 var Za = SHAPE_EYE_LAYOUTS;
-function Qa(e, t, layout) {
-  let n = layout ?? Za[e], r = n.width / Ba, i = n.height / Va, a = n.gap / Ha;
-  return t.every((e2) => ho(e2) && !(e2.fillRing != null && e2.fillRing.length > 0)) ? eo(no(t[0]), no(t[1]), n, r, i, a) : { loops: ro(t, r, a, i, 0, n.shiftY), shiftY: 0 };
+function Qa(e, t, layout, eyes) {
+  const height = eyes.baseEyeHeight / DEFAULT_ENGINE_CONFIG.eyes.baseEyeHeight;
+  const points = Math.max(8, Math.min(256, Math.round(eyes.eyeLoopPoints)));
+  const n = layout ?? configuredEyeLayout(e, eyes);
+  const r = n.width / Ba, i = n.height / Va, a = n.gap / Ha;
+  return t.every((e2) => ho(e2) && !(e2.fillRing != null && e2.fillRing.length > 0)) ? eo(no(t[0]), no(t[1]), n, r, i, a, height, points) : { loops: ro(t, r, a, i, 0, n.shiftY, height, points), shiftY: 0 };
 }
-function $a(e) {
-  return ro(e, 1, 1, 1, Ua, Wa);
+function $a(e, eyes, layout) {
+  const base = DEFAULT_ENGINE_CONFIG.eyes;
+  return ro(e, eyes.baseEyeWidth / base.baseEyeWidth, (layout?.gap ?? eyes.baseEyeGap) / base.baseEyeGap,
+    1, Ua, Wa + (layout?.shiftY ?? eyes.eyeShiftY), eyes.baseEyeHeight / base.baseEyeHeight,
+    Math.min(256, Math.max(8, Math.round(eyes.eyeLoopPoints))));
 }
-function eo(e, t, n, r, i, a) {
-  let o = z(e.width * r), s2 = z(e.height * r), c = z(t.width * r), l = z(t.height * r), u = Math.max(0, z(Math.min(o, s2))), d = Math.max(0, z(Math.max(o, s2))), f2 = Math.max(0, z(Math.min(c, l))), p = Math.max(0, z(Math.max(c, l))), m = Math.max(0, z((Ha + (e.on ? z(e.cx) : 0) + (t.on ? z(t.cx) : 0)) * a, Ha * a)), h = Math.max(0.05, Math.min(1.8, m));
-  return { loops: [to(-1, u, d, -z(z(e.tilt) + (o >= s2 ? 0 : 90)), h), to(1, f2, p, z(z(t.tilt) + (c >= l ? 0 : 90)), h)], shiftY: z(n.shiftY + (z(e.cy) + z(t.cy)) / 2 * i, n.shiftY) };
+function eo(e, t, n, r, i, a, height, points) {
+  let o = z(e.width * r), s2 = z(e.height * r * height), c = z(t.width * r), l = z(t.height * r * height), u = Math.max(0, z(Math.min(o, s2))), d = Math.max(0, z(Math.max(o, s2))), f2 = Math.max(0, z(Math.min(c, l))), p = Math.max(0, z(Math.max(c, l))), m = Math.max(0, z((Ha + (e.on ? z(e.cx) : 0) + (t.on ? z(t.cx) : 0)) * a, Ha * a)), h = Math.max(0.05, Math.min(1.8, m));
+  return { loops: [to(-1, u, d, -z(z(e.tilt) + (o >= s2 ? 0 : 90)), h, points), to(1, f2, p, z(z(t.tilt) + (c >= l ? 0 : 90)), h, points)], shiftY: z(n.shiftY + (z(e.cy) + z(t.cy)) / 2 * i, n.shiftY) };
 }
-function to(e, t, n, r, i) {
+function to(e, t, n, r, i, Ya) {
   let a = Math.max(0.01, Math.min(1, t)) / 2, o = Math.max(0.02, Math.min(1.8, Math.max(n, t))) / 2, s2 = -r * Math.PI / 180, c = Math.cos(s2), l = Math.sin(s2);
   return Array.from({ length: Ya }, (t2, n2) => {
     let r2 = 2 * Math.PI * n2 / Ya, s3 = e * o * Math.cos(r2), u = a * Math.sin(r2);
@@ -526,14 +529,15 @@ function no(e) {
   let a = i[0], o = i[i.length - 1], s2 = o[0] - a[0], c = o[1] - a[1], l = Math.hypot(s2, c), u = 2 * e.wid;
   return { on: true, oval: false, width: u, height: (l + u) * n, tilt: 180 / Math.PI * Math.atan2(s2, c) + r, cx: e.off[0] + (a[0] + o[0]) / 2, cy: e.off[1] + (a[1] + o[1]) / 2 * n };
 }
-function ro(e, t, n, r, i, a) {
+function ro(e, t, n, r, i, a, height = 1, points = 64) {
+  const qa = Math.round(points * .75);
   let o = [], s2 = Math.sin(i), c = -Math.sin(a);
   return e.forEach((e2, i2) => {
     let a2 = ho(e2);
     if (!(e2.wid > 0) && !a2 || !a2 && e2.pts.length < 2) return;
     let l = i2 === 0 ? -1 : 1, u = e2.lidY || 1, d = Math.cos(e2.tilt || 0), f2 = Math.sin(e2.tilt || 0), p = l * ((Ha / 2 + z(e2.off[0])) * n) + s2, m = c + z(e2.off[1]) * r, h = (e3, n2) => {
       let r2 = e3 * d - n2 * f2, i3 = e3 * f2 + n2 * d;
-      return { x: p + l * r2 * t, y: m + i3 * t * u };
+      return { x: p + l * r2 * t, y: m + i3 * t * u * height };
     };
     if (e2.fillRing != null && e2.fillRing.length >= 3) {
       let t2 = z(e2.off[0]), n2 = z(e2.off[1]);
@@ -549,18 +553,18 @@ function ro(e, t, n, r, i, a) {
       o.push(t2);
       return;
     }
-    let g = e2.wid * t, _ = e2.path != null && e2.path.length === Ka ? ao(e2.path, h, g) : io(e2.pts.map((e3) => h(e3[0], e3[1])), g);
+    let g = e2.wid * t, _ = e2.path != null && e2.path.length === Ka ? ao(e2.path, h, g, points) : io(e2.pts.map((e3) => h(e3[0], e3[1])), g, points);
     _.length > 0 && o.push(_);
   }), o;
 }
-function io(e, t) {
+function io(e, t, points) {
   let n = [];
   for (let t2 of e) {
     let e2 = n.at(-1);
     (e2 == null || Math.hypot(t2.x - e2.x, t2.y - e2.y) > 1e-6) && n.push(t2);
   }
   if (n.length === 0 || t <= 0) return [];
-  let r = co(n, t);
+  let r = co(n, t, points);
   if (r != null) return r;
   let i = n.length;
   if (i < 2) return [];
@@ -569,19 +573,20 @@ function io(e, t) {
     let t2 = n[Math.max(0, e2 - 1)], r2 = n[Math.min(i - 1, e2 + 1)], s2 = Math.hypot(r2.x - t2.x, r2.y - t2.y) || 1, c = -(r2.y - t2.y) / s2, l = (r2.x - t2.x) / s2;
     e2 > 0 && c * a[e2 - 1] + l * o[e2 - 1] < 0 && (c = -c, l = -l), a.push(c), o.push(l);
   }
-  return oo(n, a, o, t, mo(n[1].x - n[0].x, n[1].y - n[0].y), mo(n[i - 1].x - n[i - 2].x, n[i - 1].y - n[i - 2].y));
+  return oo(points, n, a, o, t, mo(n[1].x - n[0].x, n[1].y - n[0].y), mo(n[i - 1].x - n[i - 2].x, n[i - 1].y - n[i - 2].y));
 }
-function ao(e, t, n) {
+function ao(e, t, n, points) {
+  const steps = Math.max(2, Math.round(10 * points / 64));
   if (n <= 0) return [];
   let r = [];
   for (let n2 = 0; n2 < 2; n2++) {
     let i2 = lo(e, n2), a2 = uo(e, n2, 4), o2 = uo(e, n2 + 1, 2), s3 = lo(e, n2 + 1);
-    for (let e2 = n2 === 0 ? 0 : 1; e2 < Ga; e2++) {
-      let n3 = e2 / 10, c2 = fo(i2, a2, o2, s3, n3), l2 = po(i2, a2, o2, s3, n3), u2 = t(c2[0], c2[1]), d2 = t(c2[0] + l2[0], c2[1] + l2[1]);
+    for (let e2 = n2 === 0 ? 0 : 1; e2 <= steps; e2++) {
+      let n3 = e2 / steps, c2 = fo(i2, a2, o2, s3, n3), l2 = po(i2, a2, o2, s3, n3), u2 = t(c2[0], c2[1]), d2 = t(c2[0] + l2[0], c2[1] + l2[1]);
       r.push({ x: u2.x, y: u2.y, tx: d2.x - u2.x, ty: d2.y - u2.y });
     }
   }
-  let i = co(r, n);
+  let i = co(r, n, points);
   if (i != null) return i;
   let a = r.length, o = [], s2 = [];
   for (let e2 = 0; e2 < a; e2++) {
@@ -589,13 +594,14 @@ function ao(e, t, n) {
     e2 > 0 && n2 * o[e2 - 1] + i2 * s2[e2 - 1] < 0 && (n2 = -n2, i2 = -i2), o.push(n2), s2.push(i2);
   }
   let c = r[0], l = r[a - 1], u = Math.hypot(c.tx, c.ty) || 1, d = Math.hypot(l.tx, l.ty) || 1;
-  return oo(r, o, s2, n, { x: c.tx / u, y: c.ty / u }, { x: l.tx / d, y: l.ty / d });
+  return oo(points, r, o, s2, n, { x: c.tx / u, y: c.ty / u }, { x: l.tx / d, y: l.ty / d });
 }
-function oo(e, t, n, r, i, a) {
+function oo(points, e, t, n, r, i, a) {
+  const steps = Math.max(2, Math.round(10 * points / 64));
   let o = e.length, s2 = e.map((e2, i2) => ({ x: e2.x + t[i2] * r, y: e2.y + n[i2] * r })), c = e.map((e2, i2) => ({ x: e2.x - t[i2] * r, y: e2.y - n[i2] * r })), l = { x: e[0].x - i.x * r, y: e[0].y - i.y * r }, u = { x: e[o - 1].x + a.x * r, y: e[o - 1].y + a.y * r };
-  return [...s2, ...so(e[o - 1], s2[o - 1], u, r), ...[...c].reverse(), ...so(e[0], c[0], l, r)];
+  return [...s2, ...so(steps, e[o - 1], s2[o - 1], u, r), ...[...c].reverse(), ...so(steps, e[0], c[0], l, r)];
 }
-function so(e, t, n, r) {
+function so(Ja, e, t, n, r) {
   let i = [], a = Math.atan2(t.y - e.y, t.x - e.x), o = Math.atan2(n.y - e.y, n.x - e.x) - a;
   for (; o > Math.PI; ) o -= 2 * Math.PI;
   for (; o < -Math.PI; ) o += 2 * Math.PI;
@@ -606,7 +612,8 @@ function so(e, t, n, r) {
   }
   return i;
 }
-function co(e, t) {
+function co(e, t, points) {
+  const qa = Math.round(points * .75);
   let n = 0, r = 0;
   for (let t2 of e) n += t2.x, r += t2.y;
   n /= e.length, r /= e.length;
@@ -951,45 +958,55 @@ var ms = (e) => ns(e);
 var hs = (e, t) => us(Ko(e, B - 114, B + 26, t));
 var gs = (e, t) => us(Io(130, 3, [t, e, e], -Math.PI / 2));
 var _s = Math.PI * 2;
-var vs = 0.36;
-var ys = 0.22;
 var bs = 4;
 var xs = 1e-12;
-var Ss = 64;
 var Cs = 33;
 var ws = 40;
-var Ts = 0.72;
 var Es = 16;
 var Ds = 160;
 var Os = 180;
 var ks = 64;
 var As = 1e-5;
-var js = { pebble: () => Rs(1.2167999999999999, `pebble`), bean: () => {
+var js = { pebble: (mesh) => Rs(mesh, 1.2167999999999999, `pebble`), bean: (mesh) => {
   let e = ic(`bean`);
   return { size: 1.17, silhouette: { kind: `solid`, samples: [], balls: e, isLoop: false, yawPeriod: null }, seat: Ws(`bean`, e) };
-}, egg: () => Rs(1.17, `egg`), squircle: () => ({ size: 1.17, silhouette: Is(Js(`squircle`, 0.28, 0.11)), seat: { kind: `front`, faceZ: 0.28 } }), tablet: () => {
+}, egg: (mesh) => Rs(mesh, 1.17, `egg`), squircle: (mesh) => ({ size: 1.17, silhouette: Is(Js(`squircle`, 0.28, 0.11)), seat: { kind: `front`, faceZ: 0.28 } }), tablet: (mesh) => {
   let { x0: e, x1: t, y0: n, y1: r } = qs(`tablet`), i = (t - e) / 2 / B, a = (r - n) / 2 / B, o = Math.max(0, i - a);
   return { size: 1.3922999999999999, silhouette: { kind: `solid`, samples: [], balls: nc(`tablet`, `x`), isLoop: false, yawPeriod: null }, seat: { kind: `wrapX`, wrapR: a, wrapX0: -i + 0.02, wrapX1: i - 0.02, radiusAtX: (e2) => {
     let t2 = Math.abs(e2) - o;
     return t2 <= 0 ? a : Math.sqrt(Math.max(0, a * a - t2 * t2));
   } } };
-}, capsule: () => {
+}, capsule: (mesh) => {
   let e = nc(`capsule`, `y`), { y0: t, y1: n } = qs(`capsule`), r = -(n - B) / B, i = -(t - B) / B, { hx: a, hz: o } = rc(e);
   return { size: 1.17, silhouette: { kind: `solid`, samples: [], balls: e, isLoop: false, yawPeriod: null }, seat: { kind: `wrap`, wrapR: Math.max(0.35, (a + o) * 0.5), wrapY0: r, wrapY1: i, eyeY: (r + i) * 0.5 } };
-}, cylinder: () => zs(`cylinder`, (e, t) => (t + e) * 0.5), hex: () => Bs(1.2519, Ks(U(`hex`))), gem: () => Rs(1.17, `gem`), crystal: () => ({ size: 1.3805999999999998, silhouette: Is(Ys()), seat: { kind: `front`, faceZ: Math.sqrt(3) / 2 * 0.64 } }), wedge: () => {
+}, cylinder: (mesh) => zs(mesh, `cylinder`, (e, t) => (t + e) * 0.5), hex: (mesh) => Bs(mesh, 1.2519, Ks(U(`hex`))), gem: (mesh) => Rs(mesh, 1.17, `gem`), crystal: (mesh) => ({ size: 1.3805999999999998, silhouette: Is(Ys()), seat: { kind: `front`, faceZ: Math.sqrt(3) / 2 * 0.64 } }), wedge: (mesh) => {
   let e = gs(60, 80), t = ms(e.path), [n, r] = e.spanAt(e.top + (e.bottom - e.top) * 0.5), i = -(e.top - B) / B, a = -(e.bottom - B) / B;
-  return { size: 1.3590719999999998, silhouette: Ls(Qs(t)), seat: { kind: `wrap`, wrapR: Math.max(0.2, (r - n) / 2 / B), wrapY0: a, wrapY1: i, eyeY: i + (a - i) * 0.5, radiusAt: tc(t) } };
-}, shield: () => Rs(1.17, `shield`), dome: () => Rs(1.17, `dome`), arch: () => zs(`arch`, (e, t) => e + (t - e) * 0.42), cloud: () => Us(1.3455, Ks(U(`cloud`, 1)), 0.72), teardrop: () => {
+  return { size: 1.3590719999999998, silhouette: Ls(Qs(t, mesh.revolutionSegments), mesh.revolutionSegments), seat: { kind: `wrap`, wrapR: Math.max(0.2, (r - n) / 2 / B), wrapY0: a, wrapY1: i, eyeY: i + (a - i) * 0.5, radiusAt: tc(t) } };
+}, shield: (mesh) => Rs(mesh, 1.17, `shield`), dome: (mesh) => Rs(mesh, 1.17, `dome`), arch: (mesh) => zs(mesh, `arch`, (e, t) => e + (t - e) * 0.42), cloud: (mesh) => Us(mesh, 1.3455, Ks(U(`cloud`, 1)), 0.72), teardrop: (mesh) => {
   let e = hs(88, 48), t = ms(e.path), [n, r] = e.spanAt(e.top + (e.bottom - e.top) * 0.62), i = -(e.bottom - B) / B, a = -(e.top - B) / B;
-  return { size: 1.318122, silhouette: Ls(Qs(t)), seat: { kind: `wrap`, wrapR: Math.max(0.2, (r - n) / 2 / B), wrapY0: i, wrapY1: a, eyeY: (i + a) * 0.5, radiusAt: tc(t) } };
-}, leaf: () => Rs(1.17, `leaf`), square: () => Bs(1.0413, Ks(U(`square`))), starFlower: () => Bs(1.3922999999999999, oc()), sparkle: () => Bs(1.521, Ks(U(`sparkle`))), clover: () => Bs(1.0881, Ks(U(`clover`))), heartChubby: () => Us(1.3571999999999997, Ao, 0.62), house: () => Bs(1.17, Ks(U(`house`))), star6: () => Vs(1.4976, Ks(U(`star6`)), 0.3, 0.18) };
+  return { size: 1.318122, silhouette: Ls(Qs(t, mesh.revolutionSegments), mesh.revolutionSegments), seat: { kind: `wrap`, wrapR: Math.max(0.2, (r - n) / 2 / B), wrapY0: i, wrapY1: a, eyeY: (i + a) * 0.5, radiusAt: tc(t) } };
+}, leaf: (mesh) => Rs(mesh, 1.17, `leaf`), square: (mesh) => Bs(mesh, 1.0413, Ks(U(`square`))), starFlower: (mesh) => Bs(mesh, 1.3922999999999999, oc()), sparkle: (mesh) => Bs(mesh, 1.521, Ks(U(`sparkle`))), clover: (mesh) => Bs(mesh, 1.0881, Ks(U(`clover`))), heartChubby: (mesh) => Us(mesh, 1.3571999999999997, Ao, 0.62), house: (mesh) => Bs(mesh, 1.17, Ks(U(`house`))), star6: (mesh) => Vs(1.4976, Ks(U(`star6`)), 0.3, 0.18) };
 var Ms = /* @__PURE__ */ new Map();
 var Ns = null;
-function Ps(e) {
-  let t = Ms.get(e);
-  if (t != null) return t;
-  let n = js[e]();
-  return Ms.set(e, n), n;
+// Keep variants separate for avatars with different local settings.
+let modelId = 0;
+function Ps(e, mesh = getEngineConfig().mesh) {
+  let profiles = Ms.get(e);
+  if (!profiles) Ms.set(e, profiles = new Map());
+  const key = [mesh.defaultHalfDepth, mesh.defaultBevel, mesh.bevelSteps,
+    mesh.revolutionSegments, mesh.loftPower, mesh.projectedRadiusFactor].join('/');
+  let model = profiles.get(key);
+  if (model) return model;
+  model = js[e]({
+    ...mesh,
+    bevelSteps: Math.min(16, Math.max(1, Math.round(mesh.bevelSteps))),
+    revolutionSegments: Math.min(256, Math.max(8, Math.round(mesh.revolutionSegments)))
+  });
+  model.cacheId = ++modelId;
+  model.projectedRadiusFactor = mesh.projectedRadiusFactor;
+  if (profiles.size >= 4) profiles.delete(profiles.keys().next().value);
+  profiles.set(key, model);
+  return model;
 }
 function Fs() {
   return Ns ??= { size: 1.17, silhouette: { kind: `solid`, samples: Ks(U(`bean`)), balls: [], isLoop: true, yawPeriod: null }, seat: null }, Ns;
@@ -997,21 +1014,21 @@ function Fs() {
 function Is(e) {
   return { kind: `solid`, samples: e, balls: [], isLoop: false, yawPeriod: null };
 }
-function Ls(e) {
+function Ls(e, Ss) {
   return { kind: `solid`, samples: e, balls: [], isLoop: false, yawPeriod: 360 / Ss };
 }
-function Rs(e, t) {
-  return { size: e, silhouette: Ls(Zs(t)), seat: Ws(t, []) };
+function Rs(mesh, e, t) {
+  return { size: e, silhouette: Ls(Zs(t, mesh.revolutionSegments), mesh.revolutionSegments), seat: Ws(t, []) };
 }
-function zs(e, t) {
+function zs(mesh, e, t) {
   let n = ps(e), r = -(n.top - B) / B, i = -(n.bottom - B) / B;
-  return { size: 1.17, silhouette: Ls(Zs(e)), seat: { kind: `wrap`, wrapR: n.beltRadius / B, wrapY0: i, wrapY1: r, eyeY: t(r, i), radiusAt: ec(e) } };
+  return { size: 1.17, silhouette: Ls(Zs(e, mesh.revolutionSegments), mesh.revolutionSegments), seat: { kind: `wrap`, wrapR: n.beltRadius / B, wrapY0: i, wrapY1: r, eyeY: t(r, i), radiusAt: ec(e) } };
 }
-function Bs(e, t) {
-  return Vs(e, t, vs, ys);
+function Bs(mesh, e, t) {
+  return Vs(e, t, mesh.defaultHalfDepth, Math.min(mesh.defaultHalfDepth * .8, mesh.defaultBevel), mesh.bevelSteps);
 }
-function Vs(e, t, n, r) {
-  return { size: e, silhouette: { kind: `extrusion`, rings: ac(t, n, r), isConvex: Hs(t) }, seat: { kind: `front`, faceZ: n } };
+function Vs(e, t, n, r, steps = 4) {
+  return { size: e, silhouette: { kind: `extrusion`, rings: ac(t, n, r, steps), isConvex: Hs(t) }, seat: { kind: `front`, faceZ: n } };
 }
 function Hs(e) {
   let t = 0;
@@ -1024,9 +1041,9 @@ function Hs(e) {
   }
   return true;
 }
-function Us(e, t, n) {
-  let r = sc(t, n);
-  return { size: e, silhouette: { kind: `loft`, rings: r.rings }, seat: { kind: `loft`, surfaceZ: cc(r) } };
+function Us(mesh, e, t, n) {
+  let r = sc(t, n, mesh.loftPower);
+  return { size: e, silhouette: { kind: `loft`, rings: r.rings }, seat: { kind: `loft`, surfaceZ: cc(r, mesh.loftPower) } };
 }
 function Ws(e, t) {
   let n = ps(e), r = -(n.bottom - B) / B, i = -(n.top - B) / B, a = ec(e), o = Math.min(i - 0.02, Math.max(r + 0.02, 0));
@@ -1105,10 +1122,10 @@ function Xs(e) {
     return c - s2;
   };
 }
-function Zs(e) {
-  return Qs(U(e));
+function Zs(e, Ss) {
+  return Qs(U(e), Ss);
 }
-function Qs(e) {
+function Qs(e, Ss) {
   let t = 1 / 0, n = -1 / 0;
   for (let [, r2] of e) r2 < t && (t = r2), r2 > n && (n = r2);
   let r = [], i = -(t - B) / B, a = -(n - B) / B, o = Xs(e), s2 = (e2) => {
@@ -1131,7 +1148,7 @@ function Qs(e) {
     return t2;
   }, f2 = (e2, t2) => {
     let n2 = d(t2);
-    n2 < 0.06 ? r.push({ x: 0, y: e2, z: 0 }) : r.push(...$s(e2, n2));
+    n2 < 0.06 ? r.push({ x: 0, y: e2, z: 0 }) : r.push(...$s(e2, n2, Ss));
   };
   f2(i, t);
   for (let e2 = 1; e2 < 95; e2++) {
@@ -1140,11 +1157,11 @@ function Qs(e) {
       r.push({ x: 0, y: s3, z: 0 });
       continue;
     }
-    r.push(...$s(s3, o2));
+    r.push(...$s(s3, o2, Ss));
   }
   return f2(a, n), r;
 }
-function $s(e, t) {
+function $s(e, t, Ss) {
   let n = [];
   for (let r = 0; r < Ss; r++) {
     let i = r / Ss * _s;
@@ -1199,7 +1216,7 @@ function ic(e) {
   for (let e2 of c) l.some((t2) => Math.hypot(e2.x - t2.x, e2.y - t2.y) + e2.r <= t2.r + s2 * 0.25) || l.push(e2);
   return l.map((e2) => [(e2.x - B) / B, -(e2.y - B) / B, 0, e2.r / B]);
 }
-function ac(e, t, n) {
+function ac(e, t, n, bs) {
   let r = 1 / 0, i = -1 / 0, a = 1 / 0, o = -1 / 0;
   for (let t2 of e) r = Math.min(r, t2.x), i = Math.max(i, t2.x), a = Math.min(a, t2.y), o = Math.max(o, t2.y);
   let s2 = (r + i) / 2, c = (a + o) / 2, l = Math.max(1e-4, Math.min((i - r) / 2, (o - a) / 2)), u = (e2, r2) => {
@@ -1227,7 +1244,7 @@ function oc() {
   }
   return n;
 }
-function sc(e, t) {
+function sc(e, t, Ts) {
   let n = e.length / Ds, r = n > 1 ? Array.from({ length: Ds }, (t2, r2) => e[Math.floor(r2 * n)]) : e, i = 1 / 0, a = -1 / 0, o = 1 / 0, s2 = -1 / 0;
   for (let e2 of r) i = Math.min(i, e2.x), a = Math.max(a, e2.x), o = Math.min(o, e2.y), s2 = Math.max(s2, e2.y);
   let c = { x: (i + a) / 2, y: (o + s2) / 2 }, l = [];
@@ -1237,7 +1254,7 @@ function sc(e, t) {
   }
   return { rings: l, center: c, depth: t };
 }
-function cc({ rings: e, center: t, depth: n }) {
+function cc({ rings: e, center: t, depth: n }, Ts) {
   let r = e[Math.floor(e.length / 2)], i = new Float64Array(Os);
   for (let e2 = 0; e2 < Os; e2++) {
     let n2 = (e2 + 0.5) / Os * Math.PI * 2, a2 = Math.cos(n2), o = Math.sin(n2), s2 = 0;
@@ -1276,7 +1293,7 @@ function bc(e) {
   });
 }
 function xc(e, t) {
-  return Math.max(uc, e.size) * (dc * t / fc);
+  return Math.max(uc, e.size) * (e.projectedRadiusFactor === dc / fc || e.projectedRadiusFactor == null ? dc * t / fc : e.projectedRadiusFactor * t);
 }
 function Sc(e, t, n) {
   return kc(e.silhouette, Tc(e, t, n)).flatMap(Oc);
@@ -1285,7 +1302,7 @@ function Cc(e, t, n) {
   let r = e.silhouette;
   if (r.kind !== `extrusion` || !r.isConvex) return Sc(e, t, n);
   let { project: i } = Tc(e, t, n);
-  return Oc(jc(r.rings.flat().map(i)));
+  return Oc(jc((r.flatRings ??= r.rings.flat()).map(i)));
 }
 function wc(e, t, n, r) {
   return e.seat == null ? [] : Pc(e.seat, r, Tc(e, t, n)).flatMap(Oc);
@@ -1361,7 +1378,22 @@ function Ac(e, { project: t, origin: n, radius: r }) {
   return i.length >= 3 ? jc(i) : i;
 }
 function jc(e) {
-  let t = Mc(e.filter((e2) => Number.isFinite(e2.x) && Number.isFinite(e2.y)));
+  let candidates = e.filter(p => Number.isFinite(p.x) && Number.isFinite(p.y));
+  // Points strictly inside the four extrema cannot be on the convex hull.
+  // Keep the boundary, including every point of a degenerate projection.
+  if (candidates.length > 200) {
+    let left = candidates[0], top = left, right = left, bottom = left;
+    for (const p of candidates) {
+      if (p.x < left.x) left = p;
+      if (p.x > right.x) right = p;
+      if (p.y < top.y) top = p;
+      if (p.y > bottom.y) bottom = p;
+    }
+    const edge = (a, b, p) => (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
+    candidates = candidates.filter(p => edge(left, top, p) <= 0 || edge(top, right, p) <= 0 ||
+      edge(right, bottom, p) <= 0 || edge(bottom, left, p) <= 0);
+  }
+  let t = Mc(candidates);
   if (t.length < 3) return t;
   let n = (e2, t2, n2) => (t2.x - e2.x) * (n2.y - e2.y) - (t2.y - e2.y) * (n2.x - e2.x), r = [];
   for (let e2 of t) {
@@ -1735,8 +1767,77 @@ function Tl(e) {
   }
   return t;
 }
+// Neighbouring faces on an extrusion share edges. Cancel them by ring index
+// before computing the outline, avoiding thousands of short-lived polygons.
+function extrusionEdges(rings, project) {
+  const count = rings[0].length;
+  const last = rings.length - 1;
+  const rows = rings.map(row => row.map(vertex => {
+    const { x, y } = project(vertex);
+    return { x: Math.round(x * bl), y: Math.round(y * bl) };
+  }));
+  const signs = new Int8Array(last * count);
+  for (let row = 0; row < last; row++) {
+    for (let j = 0; j < count; j++) {
+      const k = (j + 1) % count;
+      const a = rows[row][j], b = rows[row][k], c = rows[row + 1][k], d = rows[row + 1][j];
+      const first = G(a.x, a.y, b.x, b.y, c.x, c.y);
+      const second = G(a.x, a.y, c.x, c.y, d.x, d.y);
+      // A folded quad needs the general intersection and triangulation path.
+      if (first * second < 0 ||
+          G(b.x,b.y,c.x,c.y,d.x,d.y) * G(b.x,b.y,d.x,d.y,a.x,a.y) < 0) return null;
+      signs[row * count + j] = Math.sign(first + second);
+    }
+  }
+  const edges = [];
+  function add(a, b) {
+    if (a.x !== b.x || a.y !== b.y) edges.push({ ax: a.x, ay: a.y, bx: b.x, by: b.y, count: 1 });
+  }
+  const capSigns = [];
+  for (const row of [last, 0]) {
+    const points = rows[row];
+    const sign = Math.sign(Il(points.flatMap(p => [p.x, p.y])));
+    capSigns[row] = sign;
+    if (!sign) return null;
+    for (let i = 0; i < count; i++) {
+      const j = sign > 0 ? i : (2 * count - 2 - i) % count;
+      const adjacent = row ? -signs[(last - 1) * count + j] : signs[j];
+      if (sign === -adjacent) continue;
+      const a = points[j], b = points[(j + 1) % count];
+      if (sign > 0) add(a, b);
+      else add(b, a);
+    }
+  }
+  for (let row = 0; row < last; row++) {
+    for (let j = 0; j < count; j++) {
+      const index = row * count + j, sign = signs[index];
+      if (!sign) continue;
+      const k = (j + 1) % count;
+      const a = rows[row][j], b = rows[row][k], c = rows[row + 1][k], d = rows[row + 1][j];
+      const top = sign !== (row ? signs[index - count] : -capSigns[0]);
+      const bottom = sign !== (row + 1 === last ? capSigns[last] : signs[index + count]);
+      const right = sign !== signs[row * count + k];
+      const left = sign !== signs[row * count + (j + count - 1) % count];
+      if (sign > 0) {
+        if (top) add(a, b);
+        if (right) add(b, c);
+        if (bottom) add(c, d);
+        if (left) add(d, a);
+      } else {
+        if (bottom) add(d, c);
+        if (right) add(c, b);
+        if (top) add(b, a);
+        if (left) add(a, d);
+      }
+    }
+  }
+  return edges;
+}
 function El(e) {
-  let t = Dl(e), n = Ol(t);
+  return outlineFromEdges(Dl(e));
+}
+function outlineFromEdges(t) {
+  const n = Ol(t);
   return Nl(Ml(jl(t.flatMap((e2) => kl(e2, n)))));
 }
 function Dl(e) {
@@ -2542,15 +2643,19 @@ function cf(e) {
 var lf = 144;
 var uf = 184 / 256;
 var df = 180 / Math.PI;
-var ff = 16e6;
+var ff = 4e6;
 var pf = 0.6;
 var mf = 256;
 var hf = /* @__PURE__ */ new Set([`pumpkin`]);
 var gf = /* @__PURE__ */ new Map();
 var _f = 0;
+// Stable expressions share pre-projected contours. Morph and blink snapshots
+// have mutable coordinates and are keyed by value instead.
+const eyeNames = new Map(Object.entries(RUNTIME_EXPRESSION_EYES).map(([name, pair]) => [pair, name]));
+const contoursByFace = new Map();
 var vf = /* @__PURE__ */ new Map();
 function yf(e, t, n, r = {}) {
-  let i = Math.max(8, Math.round(n * e.zoom / uf)), a = Math.max(i, lf), o = Cf(e, n), { body: s2, eyes: c, stem: l } = Df(e.body, o, a, e.eyes, e.eyeLayout), [u, d, f2, p] = Mf(e, n, i, a), m = `matrix(${If(u)} 0 0 ${If(d)} ${If(f2)} ${If(p)})`, h = r.isProof === true && e.body !== `pumpkin` ? cu(e.body, o, a, t.ink) : null;
+  let i = Math.max(8, Math.round(n * e.zoom / uf)), a = Math.max(i, lf), o = Cf(e, n), { body: s2, eyes: c, stem: l } = Df(e.body, o, a, e.eyes, e.eyeLayout, e.renderConfig), [u, d, f2, p] = Mf(e, n, i, a), m = `matrix(${If(u)} 0 0 ${If(d)} ${If(f2)} ${If(p)})`, h = r.isProof === true && e.body !== `pumpkin` ? cu(e.body, o, a, t.ink) : null;
   if (e.glow != null) {
     let t2 = Pf(e.glow, a);
     return { size: n, sprite: a, transform: m, body: [...s2, ...l.map((e2) => e2.d)], bodyFill: t2, eyes: [], eyeFill: null, proof: h, stem: [] };
@@ -2559,7 +2664,7 @@ function yf(e, t, n, r = {}) {
   return { size: n, sprite: a, transform: m, body: s2, bodyFill: Oa(t), eyes: _, eyeFill: g, proof: h, stem: l };
 }
 function bf(e, t) {
-  let n = Math.max(8, Math.round(t * e.zoom / uf)), r = Math.max(n, lf), i = Cf(e, t), { body: a, eyes: o, stem: s2 } = Df(e.body, i, r, e.eyes), [c, l, u, d] = Mf(e, t, n, r), f2 = ([e2, t2]) => [c * e2 + u, l * t2 + d], p = (e2) => Nf(e2).map((e3) => e3.map(f2)), m = s2.map((e2) => ({ fill: e2.fill, loops: p(e2.d) }));
+  let n = Math.max(8, Math.round(t * e.zoom / uf)), r = Math.max(n, lf), i = Cf(e, t), { body: a, eyes: o, stem: s2 } = Df(e.body, i, r, e.eyes, e.eyeLayout, e.renderConfig), [c, l, u, d] = Mf(e, t, n, r), f2 = ([e2, t2]) => [c * e2 + u, l * t2 + d], p = (e2) => Nf(e2).map((e3) => e3.map(f2)), m = s2.map((e2) => ({ fill: e2.fill, loops: p(e2.d) }));
   return { center: [c * r / 2 + u, l * r / 2 + d], radius: e.zoom * t / 2, body: [...a.flatMap(p), ...m.flatMap(({ loops: e2 }) => e2)], eyes: e.eyes == null ? [] : o.flatMap(p), ...m.length === 0 ? {} : { painted: m } };
 }
 function xf(e, t, n = e.size) {
@@ -2595,27 +2700,41 @@ function Ef(e) {
   let t = (e % 180 + 180) % 180;
   return Math.abs(t - 90) >= 0.5 ? e : e + (t <= 90 ? 89.5 - t : 90.5 - t);
 }
-function Df(e, t, n, r, layout) {
+function Df(e, t, n, r, layout, cfg = getEngineConfig()) {
   if (e === `pumpkin`) {
-    let e2 = Pd(t, n), i = r == null ? [] : Fd(e2, t, n, $a(r));
+    let e2 = Pd(t, n), i = r == null ? [] : Fd(e2, t, n, $a(r, cfg.eyes, layout));
     return { body: [Tl([e2.body])], eyes: i.map((e3) => Tl([e3])), stem: Id(e2.stem).map(({ fill: e3, polygons: t2 }) => ({ d: Tl(t2), fill: e3 })) };
   }
-  return { body: kf(e, t, n), eyes: r == null ? [] : Of(e, t, n, r, layout), stem: [] };
+  const model = Ps(e, cfg.mesh);
+  return { body: kf(e, t, n, model), eyes: r == null ? [] : Of(e, t, n, r, layout, model, cfg.eyes), stem: [] };
 }
-function Of(e, t, n, r, layout) {
-  let i = `${e} ${n} ${t.yaw} ${t.pitch} ${t.roll} ${JSON.stringify(r)} ${layout ? JSON.stringify(layout) : ""}`, a = vf.get(i);
+function Of(e, t, n, r, layout, model, eyes) {
+  const name = eyeNames.get(r);
+  const face = `${model.cacheId} ${eyes.baseEyeGap} ${eyes.eyeShiftY} ${eyes.baseEyeWidth} ${eyes.baseEyeHeight} ${eyes.eyeLoopPoints} ${name ?? JSON.stringify(r)} ${layout ? JSON.stringify(layout) : ""}`;
+  const i = `${face} ${n} ${t.yaw} ${t.pitch} ${t.roll}`, a = vf.get(i);
   if (a != null) return vf.delete(i), vf.set(i, a), a;
-  let o = wc(Ps(e), t, n, Qa(e, r, layout)).map((e2) => Tl([e2]));
+  let contours = name && contoursByFace.get(face);
+  if (!contours) {
+    contours = Qa(e, r, layout, eyes);
+    if (name) {
+      if (contoursByFace.size >= 256) contoursByFace.delete(contoursByFace.keys().next().value);
+      contoursByFace.set(face, contours);
+    }
+  }
+  let o = wc(model, t, n, contours).map((e2) => Tl([e2]));
   if (vf.set(i, o), vf.size > mf) for (let e2 of vf.keys()) {
     vf.delete(e2);
     break;
   }
   return o;
 }
-function kf(e, t, n) {
-  let r = Ps(e), i = r.silhouette.kind === `solid` ? r.silhouette.yawPeriod : null, { pitch: a, roll: o } = t, s2 = i == null ? t.yaw : t.yaw - i * Math.floor(t.yaw / i), c = `${e} ${n} ${s2} ${a} ${o}`, l = gf.get(c);
+function kf(e, t, n, r) {
+  let i = r.silhouette.kind === `solid` ? r.silhouette.yawPeriod : null, { pitch: a, roll: o } = t, s2 = i == null ? t.yaw : t.yaw - i * Math.floor(t.yaw / i), c = `${r.cacheId} ${n} ${s2} ${a} ${o}`, l = gf.get(c);
   if (l != null) return gf.delete(c), gf.set(c, l), l;
-  let u = jf(Cc(r, { yaw: s2, pitch: a, roll: o }, n));
+  const rotation = { yaw: s2, pitch: a, roll: o };
+  const edges = r.silhouette.kind === 'extrusion' && !r.silhouette.isConvex
+    ? extrusionEdges(r.silhouette.rings, Tc(r, rotation, n).project) : null;
+  let u = edges ? [outlineFromEdges(edges)] : jf(Cc(r, rotation, n));
   gf.set(c, u), _f += Af(u);
   for (let [e2, t2] of gf) {
     if (_f <= ff) break;
@@ -3021,8 +3140,14 @@ function em(e, t, n, r = {}) {
 function tm(e, t) {
   if (e.eyes === null) return [];
   let n = fr(e.quat), r = [Math.abs(e.squash[0]), Math.abs(e.squash[1])], i = r[0] < 1 || r[1] < 1, a = [];
+  const eyes = (e.renderConfig ?? getEngineConfig()).eyes;
+  const base = DEFAULT_ENGINE_CONFIG.eyes;
+  const gap = (e.eyeLayout ?? configuredEyeLayout("sphere", eyes)).gap - Za.sphere.gap;
+  const lift = e.eyeLayout?.shiftY ?? eyes.eyeShiftY;
+  const detail = Math.min(256, Math.max(8, eyes.eyeLoopPoints)) / base.eyeLoopPoints;
   return e.eyes.forEach((e2, o) => {
-    for (let s2 of am(e2, Cr[o], Zp[o], n, t)) {
+    for (let s2 of am(e2, Cr[o], Zp[o], n, t * detail, eyes.baseEyeWidth / base.baseEyeWidth,
+      eyes.baseEyeHeight / base.baseEyeHeight, gap / 2, lift)) {
       let e3 = i ? fp(s2, r) : s2;
       e3 !== null && a.push(e3);
     }
@@ -3051,11 +3176,11 @@ function im(e, t, n = `gb-avatar-sphere`, r = e.size) {
   }
   return sf(e.size, n, r, [...i.length > 0 ? [Y(`defs`, {}, i)] : [], ...a]);
 }
-function am(e, t, n, r, i) {
+function am(e, t, n, r, i, width, height, gap, lift) {
   let a = Fp(e, i * Math.max(1, e.lidY));
   if (a.length === 0) return [];
   let o = L(r, t.M), s2 = L(r, t.C), c = L(r, t.T), l = Math.atan2(o[1], o[0]), u = Math.cos(e.tilt), d = Math.sin(e.tilt), [f2, p] = e.off, m = ([t2, n2]) => {
-    let r2 = n2 * e.lidY, i2 = f2 + u * t2 + d * r2, a2 = p - d * t2 + u * r2, l2 = Math.sqrt(i2 * i2 + a2 * a2), m2 = l2 > 1e-12 ? Math.sin(l2) / l2 : 1, h2 = Math.cos(l2);
+    let r2 = n2 * e.lidY * height, i2 = f2 + gap + u * t2 * width + d * r2, a2 = p + lift - d * t2 * width + u * r2, l2 = Math.sqrt(i2 * i2 + a2 * a2), m2 = l2 > 1e-12 ? Math.sin(l2) / l2 : 1, h2 = Math.cos(l2);
     return [h2 * o[0] + m2 * (i2 * s2[0] + a2 * c[0]), h2 * o[1] + m2 * (i2 * s2[1] + a2 * c[1]), h2 * o[2] + m2 * (i2 * s2[2] + a2 * c[2])];
   }, h = [];
   for (let e2 of a) {
@@ -3494,9 +3619,8 @@ function registerCustomShape(name, options = {}) {
     scale = 1.2,
     eyeLayout = { width: 0.22, height: 0.48, gap: 0.5, shiftY: 0 }
   } = options;
-  registerExtrusionShape(name, options);
   ds[name] = typeof path === "function" ? path : () => path;
-  js[name] = () => Bs(scale, Ks(U(name)));
+  js[name] = (mesh) => Bs(mesh, scale, Ks(U(name)));
   Bc[name] = zc;
   Za[name] = {
     width: eyeLayout.width ?? 0.22,
@@ -3506,6 +3630,7 @@ function registerCustomShape(name, options = {}) {
   };
   fs.delete(name);
   Ms.delete(name);
+  el.delete(name);
   return name;
 }
 export { canonicalShape };
@@ -3524,9 +3649,9 @@ export const renderSvgString: (
 ) => string = Bh;
 export { registerCustomShape };
 
-import { forgetInlineModel } from '../mesh/extrusion.js';
+
 export function forgetInlineShape(name: string): void {
-  forgetInlineModel(name);
+  delete Za[name];
   delete ds[name];
   delete js[name];
   delete Bc[name];

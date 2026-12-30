@@ -1,9 +1,22 @@
-import { defineConfig } from 'vite';
+import { defineConfig, transformWithEsbuild } from 'vite';
 import react from '@vitejs/plugin-react';
 import { resolve } from 'node:path';
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), {
+    name: 'compact-es-modules',
+    enforce: 'post',
+    async generateBundle(output, bundle) {
+      if (output.format !== 'es') return;
+      for (const chunk of Object.values(bundle)) {
+        if (chunk.type !== 'chunk') continue;
+        const result = await transformWithEsbuild(chunk.code, chunk.fileName, {
+          format: 'esm', target: 'es2020', minify: true
+        });
+        chunk.code = result.code;
+      }
+    }
+  }],
   build: {
     outDir: 'lib',
     emptyOutDir: false,

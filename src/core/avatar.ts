@@ -4,7 +4,7 @@ import { normalizeExpression } from './expressions.js';
 import { createMotion, type MotionOptions } from './motion/motion.js';
 import { resolveShape, normalizeSvgPathToMotionLab } from './shapes.js';
 import { registerCustomShape, forgetInlineShape, renderSvgString } from './rasterizer/svg-renderer.js';
-import { SHAPE_EYE_LAYOUTS } from './geometry/shapes-table.js';
+import { configuredEyeLayout } from './geometry/shapes-table.js';
 import type { AvatarOptions, BuiltinShape } from './types.js';
 
 // Keep the v1 lookup order independent of additions to the public palettes.
@@ -82,7 +82,7 @@ export function prepareAvatar(options: AvatarOptions = {}) {
   const size = options.size ?? 120;
   const id = options.idPrefix ?? 'gb-avatar-' + hash(JSON.stringify([body, size, options.seed, appearance, options.expression, options.state, options.lookAt, options.eyeGap, options.eyeShiftY, options.config])).toString(36);
   const seed = options.seed === undefined ? undefined : hash(String(options.seed));
-  const metrics = SHAPE_EYE_LAYOUTS[body];
+  const metrics = configuredEyeLayout(body, config.eyes);
   const layout = metrics && (seed !== undefined || options.eyeGap !== undefined || options.eyeShiftY !== undefined)
     ? {
       ...metrics,

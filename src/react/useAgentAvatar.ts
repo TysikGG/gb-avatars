@@ -12,6 +12,7 @@ export interface UseAgentAvatarResult {
   setState: (nextState: AgentState, options?: { revertAfterMs?: number }) => void;
   resetState: () => void;
   avatarProps: {
+    stateRevision?: number;
     state: AgentState;
     onStateChange: (state: AgentState, prevState: AgentState) => void;
   };
@@ -25,6 +26,7 @@ export interface UseAgentAvatarResult {
 export function useAgentAvatar(options: UseAgentAvatarOptions = {}): UseAgentAvatarResult {
   const { initialState = 'idle', autoRevertDelay, onStateChange } = options;
   const [state, setCurrentState] = useState<AgentState>(initialState);
+  const [stateRevision, replay] = useState(0);
   const requested = useRef(initialState);
   const timerRef = useRef<number | null>(null);
 
@@ -54,6 +56,7 @@ export function useAgentAvatar(options: UseAgentAvatarOptions = {}): UseAgentAva
   const setState = useCallback(
     (nextState: AgentState, opts?: { revertAfterMs?: number }) => {
       clearTimer();
+      if (requested.current === nextState) replay(n => n + 1);
       requested.current = nextState;
       setCurrentState(nextState);
 
@@ -80,6 +83,7 @@ export function useAgentAvatar(options: UseAgentAvatarOptions = {}): UseAgentAva
     setState,
     resetState,
     avatarProps: {
+      stateRevision,
       state,
       onStateChange: handleStateChange
     }

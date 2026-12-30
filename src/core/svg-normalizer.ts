@@ -10,6 +10,8 @@
  */
 
 export interface NormalizeOptions {
+  /** Use identical contour sampling across server and browser. */
+  deterministic?: boolean;
   targetSize?: number;
   targetCenterX?: number;
   targetCenterY?: number;
@@ -131,7 +133,7 @@ export function normalizeSvgPathToMotionLab(rawPathOrSvg: string, options: Norma
 
   // Method 1: In browser, use SVGPathElement native geometry sampling
   if (
-    typeof window !== 'undefined' &&
+    !options.deterministic && typeof window !== 'undefined' &&
     typeof document !== 'undefined' &&
     document.createElementNS
   ) {

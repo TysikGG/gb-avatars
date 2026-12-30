@@ -1,3 +1,4 @@
+import { EXPRESSIONS } from '../expressions.js';
 import type { AnimationDefinition, AnimationResult } from '../types.js';
 import { smoothstep, easeOutCubic } from '../math/easing.js';
 
@@ -29,7 +30,7 @@ function curve(name: AnimationEasing) {
   return curves[name];
 }
 
-const channels = ['shift', 'lift', 'pitch', 'yaw', 'roll', 'zoom', 'squash'] as const;
+const channels = ['shift', 'lift', 'pitch', 'yaw', 'roll', 'zoom', 'squash', 'gaze', 'lids'] as const;
 
 /** Compile independent tracks once. No global registration or playback state. */
 export function defineAnimation(options: AnimationOptions): CustomAnimation {
@@ -45,28 +46,40 @@ export function defineAnimation(options: AnimationOptions): CustomAnimation {
   for (const frame of keyframes) {
     if (!Number.isFinite(frame.at) || frame.at < 0 || frame.at > 1 || frame.at <= previous)
       throw new RangeError('Keyframe times must increase strictly from 0 to 1');
+    if (frame.expression !== undefined && frame.expression !== 'auto' && !EXPRESSIONS.includes(frame.expression))
+      throw new TypeError('Unknown expression');
     previous = frame.at;
     if (frame.easing !== undefined) curve(frame.easing);
   }
 
   type Point = { at: number; x: number; y: number; ease: typeof smoothstep };
   const tracks: ((p: number, result: AnimationResult) => void)[] = [];
+  const expressions = keyframes.flatMap(({ at, expression }) => expression === undefined ? [] : [{ at, expression }]);
+  if (expressions.length) tracks.push((p, result) => {
+    for (const point of expressions) {
+      if (point.at > p) break;
+      result.expression = point.expression;
+    }
+  });
   for (const key of channels) {
     const points: Point[] = [];
     for (const frame of keyframes) {
       const value = frame[key];
       if (value === undefined) continue;
       const scale = key === 'zoom' || key === 'squash';
-      if (key === 'squash' && (!Array.isArray(value) || value.length !== 2))
-        throw new TypeError('Expected squash: [scaleX, scaleY]');
-      const x = key === 'squash' ? value[0] : value;
-      const y = key === 'squash' ? value[1] : 1;
+      const pair = key === 'squash' || key === 'gaze';
+      if (pair && (!Array.isArray(value) || value.length !== 2))
+        throw new TypeError('Expected two coordinates for ' + key);
+      const x = pair ? value[0] : value;
+      const y = pair ? value[1] : 1;
+      if (key === 'gaze' && (Math.abs(x) > 1 || Math.abs(y) > 1)) throw new RangeError('Gaze must be within -1..1');
+      if (key === 'lids' && (x < 0 || x > 1)) throw new RangeError('Lids must be within 0..1');
       if (!Number.isFinite(x) || !Number.isFinite(y) || (scale && (x <= 0 || y <= 0)))
         throw new RangeError('Invalid animation value for ' + key);
       points.push({ at: frame.at, x, y, ease: frame.easing ? curve(frame.easing) : defaultCurve });
     }
     if (!points.length) continue;
-    const rest = { x: key === 'zoom' || key === 'squash' ? 1 : 0, y: 1, ease: defaultCurve };
+    const rest = { x: key === 'zoom' || key === 'squash' ? 1 : 0, y: key === 'gaze' ? 0 : 1, ease: defaultCurve };
     if (points[0].at > 0) points.unshift({ at: 0, ...rest });
     if (points[points.length - 1].at < 1) points.push({ at: 1, ...rest });
     tracks.push((p, result) => {
@@ -75,7 +88,7 @@ export function defineAnimation(options: AnimationOptions): CustomAnimation {
       const a = points[i - 1], b = points[i];
       const t = b.ease((p - a.at) / (b.at - a.at));
       const x = a.x + (b.x - a.x) * t;
-      if (key === 'squash') result.squash = [x, a.y + (b.y - a.y) * t];
+      if (key === 'squash' || key === 'gaze') result[key] = [x, a.y + (b.y - a.y) * t];
       else result[key] = x;
     });
   }

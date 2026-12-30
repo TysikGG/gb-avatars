@@ -1,7 +1,7 @@
 /**
  * Built-in Preset Animations for GB Avatars
  *
- * Implements mathematical trajectories for the 13 default interactive avatar actions.
+ * Implements mathematical trajectories for the 14 default interactive avatar actions.
  */
 
 import { registerAnimation } from './registry.js';

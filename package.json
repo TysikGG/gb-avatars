@@ -49,7 +49,9 @@
     "typecheck": "tsc --noEmit",
     "prepublishOnly": "npm test && npm run build:lib",
     "build:preview": "tsc && vite build --mode preview",
-    "verify:preview": "npm run build:lib && node test/package.mjs && npm run build:preview && node test/browser.mjs",
+    "verify:preview": "npm run build:lib && node test/package.mjs && npm run test:docs && npm run build:preview && node test/browser.mjs",
+    "test:docs": "node test/docs.mjs",
+    "test:matrix": "node test/matrix.mjs",
     "bench": "node test/browser.mjs --bench"
   },
   "publishConfig": {

@@ -1,7 +1,7 @@
 import { CodePanel, HighlightedCode } from './HighlightedCode';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { defineAnimation, type AnimationKeyframe, type AvatarOptions } from '../core';
+import { defineAnimation, EXPRESSIONS, type AnimationKeyframe, type AvatarOptions } from '../core';
 import { prepareAvatar } from '../core/avatar';
 import { renderSvgTree } from '../core/rasterizer/svg-renderer';
 import { patchSvg, saveBlob, toPNG } from '../react/svg';
@@ -18,8 +18,7 @@ export function readAnimation(): Draft {
   try {
     const saved = JSON.parse(localStorage.getItem(storage) ?? 'null');
     if (saved && typeof saved.name === 'string') {
-      defineAnimation(saved);
-      return saved;
+      return validateDraft(saved);
     }
   } catch { /* Storage may be disabled in offline previews. */ }
   return example;
@@ -31,6 +30,27 @@ const controls = [
   ['roll', 'Roll', -360, 360, 1], ['zoom', 'Zoom', .1, 2, .01],
   ['width', 'Width', .1, 2, .01], ['height', 'Height', .1, 2, .01]
 ] as const;
+// The editor uses a 1% timeline. Reject lossy imports instead of rounding or dropping tracks.
+function validateDraft(value: Draft): Draft {
+  if (!value || typeof value.name !== 'string' || value.name.length > 48 || value.duration < .2 ||
+      value.duration > 10 || !Array.isArray(value.keyframes) || value.keyframes.length > 101 ||
+      Object.keys(value).some(k => !['name', 'duration', 'keyframes'].includes(k)))
+    throw new Error('Expected an editor project with name, duration (0.2–10 s) and keyframes.');
+  defineAnimation(value);
+  for (const f of value.keyframes) {
+    if (percent(f) / 100 !== f.at) throw new Error('Use whole percentages for keyframe times.');
+    for (const key of Object.keys(f)) {
+      if (['at', 'easing', 'expression', 'lids', 'gaze'].includes(key)) continue;
+      if (key === 'squash' && f.squash?.every(v => v >= .1 && v <= 2)) continue;
+      const control = controls.find(([id]) => id === key && id !== 'width' && id !== 'height');
+      const n = f[key as keyof AnimationKeyframe];
+      if (!control || typeof n !== 'number' || n < control[2] || n > control[3])
+        throw new Error('Unsupported track or value for ' + key);
+    }
+    if (!Object.keys(f).some(k => k !== 'at' && k !== 'easing')) throw new Error('Empty keyframe.');
+  }
+  return value;
+}
 const percent = (f: AnimationKeyframe) => Math.round(f.at * 100);
 const round = (n: number) => Math.round(n * 100) / 100;
 
@@ -43,6 +63,18 @@ export function AnimationBuilder({ host, options, frozen, enable, draft, change 
   const [loop, setLoop] = useState(true);
   const [saved, setSaved] = useState(true);
   const [feedback, setFeedback] = useState('');
+  const file = useRef<HTMLInputElement>(null);
+  const [importError, setImportError] = useState('');
+  async function load(project: File) {
+    try {
+      if (project.size > 128 * 1024) throw new Error('File exceeds 128 KB.');
+      const next = validateDraft(JSON.parse(await project.text()));
+      update(next, percent(next.keyframes[0]));
+      setImportError('');
+    } catch (error) {
+      setImportError('Cannot import JSON. ' + (error instanceof Error ? error.message : 'Check your file.'));
+    }
+  }
   const [previous, setPrevious] = useState<Draft>();
   const gesture = useRef<Draft | undefined>(undefined);
   const canvas = useRef<HTMLDivElement>(null);
@@ -113,7 +145,7 @@ export function AnimationBuilder({ host, options, frozen, enable, draft, change 
     update({ ...draft, keyframes: frames }, t);
   }
   function capture() {
-    put({ shift: round(pose.shift ?? 0), lift: round(pose.lift ?? 0), pitch: round(pose.pitch ?? 0),
+    put({ ...pose, shift: round(pose.shift ?? 0), lift: round(pose.lift ?? 0), pitch: round(pose.pitch ?? 0),
       yaw: round(pose.yaw ?? 0), roll: round(pose.roll ?? 0), zoom: round(pose.zoom ?? 1),
       squash: [round(squash[0]), round(squash[1])] });
   }
@@ -163,7 +195,14 @@ export function AnimationBuilder({ host, options, frozen, enable, draft, change 
     <HighlightedCode code={code} />
     </CodePanel></>, host)}
     <div className="section-head"><h2>Animation builder</h2><span>{saved ? 'Saved locally' : 'Session only'}</span></div>
+    {importError && <small role="alert">{importError}</small>}
     <div className="tool-row">
+      <input hidden ref={file} type="file" accept=".json,application/json" onChange={event => {
+        const project = event.target.files?.[0];
+        event.target.value = '';
+        if (project) void load(project);
+      }} />
+      <button className="chip-btn" onClick={() => file.current?.click()}>Import JSON</button>
       <input aria-label="Animation name" maxLength={48} value={draft.name} placeholder="My animation"
         onChange={e => update({ ...draft, name: e.target.value })} />
       <button className="chip-btn" onClick={() => update(example, 50)}>Load example</button>
@@ -233,5 +272,35 @@ export function AnimationBuilder({ host, options, frozen, enable, draft, change 
           else put({ [key]: v });
         }}/><output>{step === 1 ? Math.round(value) + '°' : value.toFixed(2)}</output></label>;
     })}
+    <div className="section-head"><strong>Face</strong><span>Expression holds until the next change</span></div>
+    <div className="tool-row">
+      <span>Expression</span>
+      <select aria-label="Frame expression" value={frame?.expression ?? ''}
+        onChange={event => put({ expression: event.target.value as AnimationKeyframe['expression'] })}>
+        <option value="" disabled>Inherited ({pose.expression ?? 'auto'})</option>
+        {['auto', ...EXPRESSIONS].map(name => <option key={name}>{name}</option>)}
+      </select>
+    </div>
+    {(['Gaze X', 'Gaze Y', 'Lids'] as const).map((title, axis) => {
+      const value = axis === 2 ? pose.lids ?? 0 : pose.gaze?.[axis] ?? 0;
+      return <label key={title}>{title}<input type="range" min={axis === 2 ? 0 : -1} max="1" step=".01"
+        value={round(value)} onChange={event => {
+          const n = +event.target.value;
+          if (axis === 2) put({ lids: n });
+          else {
+            const gaze: [number, number] = [...(pose.gaze ?? [0, 0])];
+            gaze[axis] = n;
+            put({ gaze });
+          }
+        }}/><output>{value.toFixed(2)}</output></label>;
+    })}
+    <button className="chip-btn" disabled={!frame || !(frame.expression || frame.gaze || frame.lids !== undefined)}
+      onClick={() => {
+        if (!frame) return;
+        const { expression, gaze, lids, ...body } = frame;
+        if (Object.keys(body).some(k => k !== 'at' && k !== 'easing')) put({ expression: undefined, gaze: undefined, lids: undefined });
+        else if (keyframes.length > 1) update({ ...draft, keyframes: keyframes.filter(f => f !== frame) });
+        else update({ ...draft, keyframes: [{ at: frame.at, lift: 0 }] });
+      }}>Clear face key</button>
   </section>;
 }

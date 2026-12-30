@@ -72,7 +72,13 @@ try {
   await page.evaluate(() => { document.querySelector('main').style.marginTop = '0'; });
   await page.waitForFunction(t => window.firstMotion.time !== t, outside, { timeout: 3000 });
 
-  if (process.argv.includes('--bench')) {
+  await page.evaluate(() => window.requestState('working'));
+  await page.waitForFunction(() => window.firstMotion.state === 'working' && window.firstMotion.time > .35);
+  await page.evaluate(() => window.requestState('working'));
+  await page.waitForFunction(() => window.firstMotion.time < .2, undefined, { timeout: 1000 });
+
+  if (process.argv.includes('--bench') || process.env.GB_BENCH === '1') {
+    const samples = [];
     for (const count of [1, 10, 50, 100]) {
       await page.evaluate(n => window.setCount(n), count);
       await expect(page.locator('svg')).toHaveCount(count);
@@ -97,12 +103,25 @@ try {
           heapMiB: (performance.memory.usedJSHeapSize / 1048576).toFixed(1) };
       });
       console.log(count, data);
+      samples.push({ count, ...Object.fromEntries(Object.entries(data).map(([k, v]) => [k, Number(v)])) });
     }
+    writeFileSync(resolve('dist/benchmark.json'), JSON.stringify({ chrome: browser.version(), samples }, null, 2));
   }
 
   await page.goto(pathToFileURL(resolve('dist/index.html')).href);
   const hero = page.getByRole('button', { name: 'Spin avatar', exact: true });
   await expect(hero.locator('svg')).toBeVisible();
+  const performanceMode = page.getByLabel('Performance', { exact: true });
+  for (const mode of ['quality', 'balanced', 'eco', 'static']) {
+    await performanceMode.selectOption(mode);
+    await expect(performanceMode).toHaveValue(mode);
+  }
+  const staticSvg = page.locator('.avatar-stage svg');
+  const stopped = await staticSvg.innerHTML();
+  await page.mouse.move(17, 91);
+  await page.waitForTimeout(140);
+  expect(await staticSvg.innerHTML()).toEqual(stopped);
+  await performanceMode.selectOption('auto');
   await page.getByLabel('Seed', { exact: true }).fill('alex');
   await expect(hero.locator('svg use').last()).toHaveAttribute('fill', '#9159FE');
   await expect(page.locator('pre')).toContainText('alex');
@@ -238,6 +257,24 @@ try {
   await button('Keyframe editor').click();
   await expect(page.getByLabel('Animation name')).toHaveValue('Test pose');
   await expect(button('Keyframe 30%')).toBeVisible();
+  const project = page.locator('.animator input[type=file]');
+  const load = json => project.setInputFiles({ name: 'project.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(json)) });
+  await load({ name: 'No', duration: 1, keyframes: [{ at: .001, lift: .5 }] });
+  await expect(page.getByRole('alert')).toContainText('Cannot import');
+  await expect(page.getByLabel('Animation name')).toHaveValue('Test pose');
+  await load({ name: 'Glance', duration: 1, keyframes: [{ at: .4, expression: 'happy', gaze: [.3, 0], lids: .2 }] });
+  await expect(page.getByLabel('Animation name')).toHaveValue('Glance');
+  await expect(page.getByLabel('Frame expression')).toHaveValue('happy');
+  await button('Undo / redo').click();
+  await expect(page.getByLabel('Animation name')).toHaveValue('Test pose');
+  await button('Undo / redo').click();
+  for (const title of ['Gaze X', 'Gaze Y', 'Lids']) {
+    const original = await pose.innerHTML();
+    await page.getByRole('slider', { name: title, exact: true }).fill('0.76');
+    await expect.poll(() => pose.innerHTML()).not.toEqual(original);
+  }
+  await button('Clear face key').click();
+  await expect(page.getByLabel('Frame expression')).toHaveValue('');
   await page.setViewportSize({ width: 375, height: 812 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
   await button('Show code').click();

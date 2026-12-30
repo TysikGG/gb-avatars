@@ -81,7 +81,7 @@ export function registerCustomShape(name: string, options: CustomShapeOptions): 
   const rawPath = options.path;
   const normalizedPath =
     typeof rawPath === 'string'
-      ? normalizeSvgPathToMotionLab(rawPath)
+      ? normalizeSvgPathToMotionLab(rawPath, { deterministic: options.isInternal })
       : rawPath;
 
   const shapeOptions: CustomShapeOptions = {

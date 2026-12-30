@@ -408,7 +408,7 @@ export function ConfigStudio({ preview }: { preview: (field?: TimingField) => vo
             />
             <SliderField
               label="Eye Contour Precision (Eye Loop Points)"
-              description="Number of spline discretization points"
+              description="Detail of eye curves. Blob uses adaptive precision."
               min={16}
               max={128}
               step={8}
@@ -433,7 +433,7 @@ export function ConfigStudio({ preview }: { preview: (field?: TimingField) => vo
             />
             <SliderField
               label="3D Extrusion Depth (Default Half Depth)"
-              description="Z-axis thickness of the 3D body"
+              description="Depth of extruded shapes such as Sparkle and Square. Turn the avatar to see the edge."
               min={0.1}
               max={1.0}
               step={0.02}
@@ -453,7 +453,7 @@ export function ConfigStudio({ preview }: { preview: (field?: TimingField) => vo
             />
             <SliderField
               label="Bevel Steps"
-              description="Subdivision count for bevel edge curvature"
+              description="Edge detail for extrusions such as Sparkle and Square"
               min={1}
               max={8}
               step={1}

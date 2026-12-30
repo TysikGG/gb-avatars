@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {
-  createMotion, EXPRESSIONS, generateSVG, getAvatarAppearance, REACTIONS, RECIPES_STATES,
+  createMotion, defineAnimation, type AnimationKeyframe, EXPRESSIONS, generateSVG, getAvatarAppearance, REACTIONS, RECIPES_STATES,
   renderSvgString, type MotionInstance, type Reaction
 } from '../src/core/index';
 import { motionPresets, createMotionPreset } from '../src/core/animations/motions';
@@ -86,3 +86,50 @@ for (const item of motionPresets) {
 }
 assert.equal(takes.size, 38);
 console.log('Verified clip tracks, reaction priority, replay, 53 state sequences and 38 motion presets.');
+
+// Compare geometry with a fixed prefix so generated IDs cannot mask ignored settings.
+for (const [section, settings] of Object.entries({
+  eyes: { baseEyeGap: .4, baseEyeHeight: .33, baseEyeWidth: .4, eyeLoopPoints: 16, eyeShiftY: .2 },
+  mesh: { defaultHalfDepth: .6, defaultBevel: .05, bevelSteps: 2, loftPower: .33, projectedRadiusFactor: .4, revolutionSegments: 12 }
+})) {
+  for (const [key, value] of Object.entries(settings)) {
+    const shapes = section === 'eyes' ? ['sparkle', 'blob', 'pumpkin'] :
+      [key === 'loftPower' ? 'cloud' : key === 'revolutionSegments' ? 'egg' : 'sparkle'];
+    for (const shape of shapes) {
+      const props = { shape, idPrefix: 'fixed', lookAt: [1, .8] as [number, number] };
+      const before = generateSVG(props);
+      const after = generateSVG({ ...props, config: { [section]: { [key]: value } } });
+      assert.notEqual(after, before, shape + ' ignored ' + key);
+      assert.doesNotMatch(after, /NaN|Infinity|undefined/);
+      assert.equal(generateSVG(props), before, key + ' leaked into another instance');
+    }
+  }
+}
+
+const custom = { svg: 'M 0 0 L 50 0 L 30 80 Z', idPrefix: 'custom' };
+const scaled = { ...custom, config: { mesh: { defaultScale: 1.5 } } };
+assert.notEqual(generateSVG(custom), generateSVG(scaled));
+assert.equal(generateSVG({ ...scaled, scale: 1.2 }), generateSVG(custom));
+
+const wink = defineAnimation({ name: 'wink', duration: 1, easing: 'linear', keyframes: [
+  { at: .5, lids: .8, gaze: [1, -.4], expression: 'happy' }, { at: .9, expression: 'auto' }
+] });
+assert.deepEqual(wink.evaluate(.25), { lids: .4, gaze: [.5, -.2] });
+assert.equal(wink.evaluate(.6).expression, 'happy');
+assert.equal(wink.evaluate(.9).expression, 'auto');
+assert.deepEqual(wink.evaluate(1).gaze, [0, 0]);
+for (const bad of [{ lids: 2 }, { gaze: [-2, 0] }, { gaze: [0] }, { expression: 'no-such-expression' }]) {
+  assert.throws(() => defineAnimation({ name: 'invalid', duration: 1, keyframes: [{ at: .5, ...bad } as AnimationKeyframe] }));
+}
+const actor = createMotion({ body: 'sparkle' });
+const start = actor.frame();
+actor.poke(wink);
+advance(actor, .55);
+assert.notDeepEqual(actor.frame().eyes, start.eyes);
+assert.notDeepEqual(actor.frame().quat, start.quat);
+actor.react!('failure');
+advance(actor, .32);
+assert.equal(actor.face, 'sad');
+advance(actor, 1.5);
+assert.deepEqual(actor.frame().eyes, start.eyes);
+console.log('Verified per-avatar mesh and eye settings, face tracks and recovery.');

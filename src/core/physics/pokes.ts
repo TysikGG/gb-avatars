@@ -5,6 +5,7 @@
  * All built-in and user-registered animations are evaluated dynamically.
  */
 
+import type { AnimationResult } from '../types.js';
 import { getAnimation } from '../animations/registry.js';
 import '../animations/presets.js'; // Ensure default presets are registered
 
@@ -17,7 +18,8 @@ export interface PokeState {
 
 export type ActivePoke = PokeState;
 
-export interface PokeOffset {
+type Face = Pick<AnimationResult, 'gaze' | 'expression' | 'lids'>;
+export interface PokeOffset extends Face {
   shift: number;
   roll: number;
   zoom: number;
@@ -40,6 +42,7 @@ export function getPokeDuration(poke: string, turns: number = 1): number {
  * Calculates blended pitch, yaw, lift, and squash deformations across all active pokes.
  */
 export function computePokesOffset(pokes: PokeState[]): PokeOffset {
+  const face: Face = {};
   let shift = 0, roll = 0, zoom = 1;
   let pitch = 0;
   let yaw = 0;
@@ -55,6 +58,9 @@ export function computePokesOffset(pokes: PokeState[]): PokeOffset {
     const progress = Math.min(1, item.t / duration);
 
     const res = anim.evaluate(progress, item.turns);
+    if (res.expression !== undefined) face.expression = res.expression;
+    if (res.lids !== undefined) face.lids = res.lids;
+    if (res.gaze !== undefined) face.gaze = res.gaze;
     shift += res.shift ?? 0;
     roll += res.roll ?? 0;
     zoom *= res.zoom ?? 1;
@@ -68,7 +74,7 @@ export function computePokesOffset(pokes: PokeState[]): PokeOffset {
   }
 
   return {
-    shift, roll, zoom, pitch,
+    ...face, shift, roll, zoom, pitch,
     yaw,
     lift,
     squash: [squashX, squashY]

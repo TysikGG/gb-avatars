@@ -1,154 +1,79 @@
-# Rendering architecture
+# Rendering and engine settings
 
-GB Avatars executes a complete real-time 3D vector graphics pipeline on the CPU, emitting valid, self-contained SVG strings on every frame. Below is the detailed mathematical formulation of each subsystem.
+## From input to SVG
 
-```
-+-------------------------------------------------------------------------+
-|                              INPUT LAYER                                |
-|        Pointer (x, y)   *   Expression State   *   Poke Trajectory       |
-+-------------------------------------------------------------------------+
-                                    |
-                                    v
-+-------------------------------------------------------------------------+
-|                             PHYSICS ENGINE                              |
-|   120Hz Sub-Stepped Harmonic Oscillators: d²x/dt² + 2ζω dx/dt + ω²x = 0 |
-|   Frame-rate Independent Exponential Smoothing: ΔG = (G_t - G) * (1-β^k)|
-+-------------------------------------------------------------------------+
-                                    |
-                                    v
-+-------------------------------------------------------------------------+
-|                             ROTATION & SO(3)                            |
-|   Euler angles (p, y, r) -> Unit Quaternion q = [w, x, y, z]            |
-|   Orthonormal Camera Basis: [M (forward), C (right), T (up)] in R³      |
-+-------------------------------------------------------------------------+
-                                    |
-                                    v
-+-------------------------------------------------------------------------+
-|                         GEOMETRY & 3D PROJECTION                        |
-|   - QuickHull 3D Mesh: Front Face + Bevel Contour + Back Face Extrusion |
-|   - Dynamic Perspective Eye Dilation: Scale = (s/c)^l                   |
-|   - Exponential Coordinates: P_surf = cos(l) M + (sin(l)/l)(x T + y C)  |
-|   - Horizon Arc Clipping: Analytical Great-Circle Intersection at Z = 0 |
-+-------------------------------------------------------------------------+
-                                    |
-                                    v
-+-------------------------------------------------------------------------+
-|                        ANALYTICAL SVG RASTERIZER                        |
-|   - 2D Cubic Bézier Decomposition: [p0, p1, p2, p3]                     |
-|   - Dual-Tone Dual Linear & Radial Gradient Lighting                    |
-|   - Clean SVG String Serialization: <svg><path fill-rule="evenodd" ...  |
-+-------------------------------------------------------------------------+
-```
+1. The avatar prepares its shape, color, eye layout, size and local configuration. The optional seed selects a stable appearance from the original palette. Explicit props override generated values.
+2. A motion instance advances clip time, state transitions, gaze, blinks and active movements. A temporary reaction takes priority over an animation's face tracks. Afterward the active animation, manual expression or underlying clip supplies the face.
+3. The engine converts Euler angles to a quaternion. During a transition it blends the previous pose into the target pose along the shorter rotation. Translation and scale are blended separately.
+4. The renderer projects a sphere analytically. Other shapes use extrusions, lofted rings, surfaces of revolution or specialized geometry. The projection clips eye contours against the visible surface. Pumpkin uses its own body and stem.
+5. The same SVG tree feeds serialization and DOM updates. Interactive playback patches attributes and existing children. PNG export decodes a serialized frame into an offscreen canvas on demand.
 
-### 1. Pointer Normalization & Gaze Estimation
+The normalized pointer range is −1 to 1. Positive x points right and positive y points up. The horizontal normalization radius is the element width multiplied by defaultGazeScale. Manual lookAt coordinates take priority over pointer input.
 
-Given screen bounding rectangle dimensions $(w, h)$ and pointer coordinates $(x, y)$, normalized gaze coordinates $(G_x, G_y) \in [-1, 1]^2$ are derived using the avatar radius $r$:
+## Configuration reference
 
-$$r = \max(w, 1) \cdot \text{scale}$$
+All times below are in seconds. Use partial settings with Avatar, AvatarProvider or updateEngineConfig. Low-level createMotion accepts a complete EngineConfig. For server workloads keep overrides local to the request. Global configuration and name registries persist across requests in the same process.
 
-$$G_x = \text{clamp}\left(\frac{x - c_x}{r}, -1, 1\right), \quad G_y = \text{clamp}\left(-\frac{y - c_y}{r}, -1, 1\right)$$
+| Physics | Default | Meaning |
+| --- | --- | --- |
+| springSubStepDt | 1/120 | Maximum spring integration step |
+| decayBase | 0.86 | Retention per reference interval |
+| referenceDt | 1/60 | Reference interval for decay |
+| bodyBlendSpeed | 10 | Shape transition spring speed |
+| bodyBlendDamping | 1 | Shape transition damping ratio |
 
-*(Notice $G_y$ is inverted such that $+1$ represents looking upward).*
+| Gaze | Default | Meaning |
+| --- | --- | --- |
+| gazeFactor | 0.55 | Weight of gaze during playback |
+| defaultGazeScale | 0.5 | Normalization radius relative to width |
+| maxPitchDeg, maxYawDeg | 19, 26 | Vertical and horizontal angle limits in degrees |
+| maxPitchDegSphere, maxYawDegSphere | 14, 18 | Angle limits for Blob |
+| shiftX, shiftY | 0.07, 0.055 | Gaze displacement in model units |
+| shiftXSphere, shiftYSphere | 0.03, 0.024 | Displacement for Blob |
 
-To guarantee buttery motion across variable refresh rates ($60\text{Hz}, 120\text{Hz}, 144\text{Hz}, 240\text{Hz}$), gaze is smoothed using frame-rate independent exponential decay:
+| Motion | Default | Meaning |
+| --- | --- | --- |
+| defaultZoom | 0.6 | Base camera zoom |
+| minZoom, maxZoom | 0.25, 2.5 | Bounds on clip zoom |
+| maxStepDt | 0.1 | Upper bound on one simulation advance |
+| blinkDuration | 0.26 | Close and reopen time |
+| blinkBounce | 1.06 | Reopening overshoot |
+| morphDuration | 0.28 | Expression interpolation time |
+| lidMorphDuration | 0.35 | Time for an expression change through a blink |
+| bridgeDuration | 0.35 | Transition from the previous pose |
+| lookTransitionDuration | 0.5 | Travel time for a directed look |
+| settleEpsilon | 0.001 | Threshold for settling motion |
 
-$$\beta = 0.86, \quad \Delta t_{\text{ref}} = \frac{1}{60}\,\text{s}$$
+| Eyes | Default | Meaning |
+| --- | --- | --- |
+| baseEyeGap | 0.64 | Baseline spacing, adjusted to the shape |
+| eyeShiftY | 0 | Vertical placement offset |
+| baseEyeWidth, baseEyeHeight | 0.22, 0.48 | Baseline dimensions |
+| eyeLoopPoints | 64 | Eye curve sampling density. Blob uses adaptive precision. |
 
-$$\text{blend} = 1 - \beta^{\frac{\Delta t}{\Delta t_{\text{ref}}}}$$
+| Mesh | Default | Where to test |
+| --- | --- | --- |
+| defaultScale | 1.2 | Inline SVGs without an explicit scale |
+| defaultHalfDepth | 0.36 | Thickness on either side of an extruded contour |
+| defaultBevel | 0.22 | Edge radius, bounded by the available depth |
+| bevelSteps | 4 | Subdivisions around rounded extrusion edges |
+| revolutionSegments | 64 | Angular resolution of Egg, Cylinder and similar solids |
+| loftPower | 0.72 | Cross-section profile on Heart and Cloud |
+| projectedRadiusFactor | 0.36 / 1.18 | Projected scale of mesh-based shapes |
 
-$$G_{t} \leftarrow G_{t-1} + (G_{\text{target}} - G_{t-1}) \cdot \text{blend}$$
+To compare depth or bevels, turn Sparkle or Square away from a front view. Some shapes use dedicated dimensions. Changing loftPower will leave a cylinder unchanged. Per-shape eye layouts preserve their proportions at the defaults. eyeGap and eyeShiftY props override their corresponding baseline settings.
 
----
+## Playback and resource use
 
-### 2. SO(3) Rotations & Quaternions
+Animated React instances share an animation frame loop, pointer listeners and intersection observer. Hidden and offscreen avatars can leave the active set. On resume the clock restarts from the current timestamp. The simulation consumes elapsed time in bounded increments. StaticAvatar renders a single SVG without installing hooks.
 
-Head orientation is governed by Euler angles $(\text{pitch}, \text{yaw}, \text{roll})$ converted to a unit quaternion $\mathbf{q} \in \mathbb{H}$ to eliminate gimbal lock:
+The mesh cache keeps up to four configuration variants per shape. Projected body paths use a character budget. Stable eye contours and projected eyes use separate bounded caches. Replacing a registered shape assigns its model a new identity. The inline SVG cache holds up to 64 names and rebuilds evicted geometry if a mounted avatar needs it again.
 
-$$\mathbf{q} = \begin{bmatrix} w \\ x \\ y \\ z \end{bmatrix} = \begin{bmatrix}
-\cos\frac{p}{2}\cos\frac{y}{2}\cos\frac{r}{2} + \sin\frac{p}{2}\sin\frac{y}{2}\sin\frac{r}{2} \\
-\sin\frac{p}{2}\cos\frac{y}{2}\cos\frac{r}{2} - \cos\frac{p}{2}\sin\frac{y}{2}\sin\frac{r}{2} \\
-\cos\frac{p}{2}\sin\frac{y}{2}\cos\frac{r}{2} + \sin\frac{p}{2}\cos\frac{y}{2}\sin\frac{r}{2} \\
-\cos\frac{p}{2}\cos\frac{y}{2}\sin\frac{r}{2} - \sin\frac{p}{2}\sin\frac{y}{2}\cos\frac{r}{2}
-\end{bmatrix}$$
+For convex projections, points strictly inside the polygon formed by the four extrema can be discarded before hull sorting. For nonconvex extrusions, adjacent rings share edges. The renderer removes opposing interior edges before outline construction. Folded faces fall back to the general polygon path. These optimizations do not change the animation clock.
 
-From $\mathbf{q}$, the $3 \times 3$ orthonormal camera frame matrix is extracted:
+## Verification
 
-$$\mathbf{R} = \begin{bmatrix} \mathbf{M} & \mathbf{C} & \mathbf{T} \end{bmatrix}$$
-
-Where:
-- $\mathbf{M} \in \mathbb{R}^3$: Major forward gaze vector (normal to face).
-- $\mathbf{C} \in \mathbb{R}^3$: Co-tangent right vector.
-- $\mathbf{T} \in \mathbb{R}^3$: Tangent up vector.
-
----
-
-### 3. 120Hz Sub-Stepped Spring Oscillators
-
-Physical reactions (bounces, head nods, pokes) are modeled by continuous damped harmonic oscillator differential equations:
-
-$$\ddot{x} + 2\zeta\omega \dot{x} + \omega^2 (x - x_{\text{target}}) = 0$$
-
-Where $\omega$ is natural angular frequency and $\zeta$ is damping ratio.
-
-To prevent numerical energy explosion when frame times fluctuate (e.g. background tab switching), the engine runs a numerical sub-stepping loop with fixed $\Delta t_{\text{sub}} = 1/120\,\text{s} \approx 8.33\,\text{ms}$:
-
-$$v_{t+\Delta t} = v_t + \left(-2\zeta\omega v_t - \omega^2 (x_t - x_{\text{target}})\right) \Delta t_{\text{sub}}$$
-
-$$x_{t+\Delta t} = x_t + v_{t+\Delta t} \Delta t_{\text{sub}}$$
-
----
-
-### 4. Dynamic Perspective Eye Dilation
-
-A defining visual characteristic of the engine is perspective disparity: as the avatar turns left or right, the eye facing the observer dilates while the eye turned away contracts.
-
-This is governed by an empirical power-law ratio parameterized by standard eye scale constants $s = 0.54$, $c = 0.36$, and yaw limit angle $X_r = 20^\circ$:
-
-$$l = \frac{1 + \text{clamp}(\text{yaw} / X_r, -1, 1)}{2} \in [0, 1]$$
-
-$$\text{scale}_{\text{left}} = \left(\frac{c}{s}\right)^l, \quad \text{scale}_{\text{right}} = \left(\frac{s}{c}\right)^l$$
-
-*At maximum yaw turn, the near eye grows by factor $\times 1.5$ while the far eye shrinks to factor $\times 0.67$, creating pronounced 3D volumetric depth without any 3D perspective camera matrix.*
-
----
-
-### 5. Geodesic Surface Projection & Horizon Arc Clipping
-
-Eyes are not flat 2D decals; they are geodesically mapped onto the curved surface manifold using exponential map coordinates on the unit sphere $S^2$:
-
-$$l = \sqrt{x^2 + y^2}, \quad m = \begin{cases} \frac{\sin(l)}{l} & l > 10^{-12} \\ 1 & l \le 10^{-12} \end{cases}, \quad h = \cos(l)$$
-
-$$\mathbf{P}_{\text{surface}} = h \cdot \mathbf{M} + m \cdot (x \cdot \mathbf{T} + y \cdot \mathbf{C})$$
-
-**Horizon Clipping**: If any vertex of an eye polygon rotates behind the silhouette horizon plane ($Z_{\text{camera}} \le 0$), it is analytically clipped against the great circle horizon arc:
-
-$$\mathbf{P}_{\text{horizon}} = \frac{\mathbf{P} - (\mathbf{P} \cdot \mathbf{M})\mathbf{M}}{\|\mathbf{P} - (\mathbf{P} \cdot \mathbf{M})\mathbf{M}\|}$$
-
-The resulting clipped polygon is dissolved and converted into a continuous SVG path, guaranteeing that eyes never glitch or penetrate backward through the head.
-
----
-
-### 6. QuickHull 3D Mesh Extrusion & Beveling
-
-For custom shapes or SVG paths, the engine generates full 3D geometry in memory:
-1. **Contour Extraction**: The 2D path is discretized into $N$ boundary vertices.
-2. **Bevel Loop Construction**: A concentric offset boundary is computed by displacing vertices along their vertex normals by bevel radius $b$.
-3. **Face Construction**:
-   - Front cap polygon at $+Z$.
-   - Bevel quad strip bridging cap to bevel ring.
-   - Side extrusion quad strip extending from front bevel to back bevel at $-Z$.
-   - Back cap polygon at $-Z$.
-4. **3D QuickHull**: A 3D convex hull algorithm triangulates non-convex geometries and generates continuous front/back boundary loops.
-
----
-
-### 7. Natural Eyelid Blinking Mechanics
-
-Eyelid state $y_{\text{lid}} \in [0.03, 1.0]$ scales vertical eye coordinates directly in the projection kernel:
-
-$$y_{\text{projected}} = y \cdot y_{\text{lid}}$$
-
-During an organic blink:
-1. **Closing Phase**: Uses non-linear smoothstep cubic interpolation: $y_{\text{lid}}(t) = 1 - 0.97 \cdot (3t^2 - 2t^3)$.
-2. **Peak Hold**: Clamps at minimum slit height $y_{\text{lid}} = 0.03$ for $35\,\text{ms}$.
-3. **Reopening Bounce**: Uses an elastic overshoot curve reaching $y_{\text{lid}} = 1.06$ before settling back to $1.00$.
+- `npm test` exercises geometry, motion, state sequences, presets, configuration isolation and expression tracks.
+- `npm run verify:preview` builds ESM, CJS and declarations, packs the archive, checks the React-free entry point in a temporary project, compiles all typed README samples and runs the standalone studio tests in Chrome.
+- `npm run test:matrix` compares Node SVG strings with browser output for every built-in shape and checks hydration in development mode. Run after building the library and installing the Playwright engines. The preview workflow covers React 18 and 19 separately.
+- `npm run bench` uses headless Chrome with 1, 10, 50 and 100 working avatars at 48 px, pointer input and offscreen pausing disabled. After a 350 ms warm-up each sample runs for about two seconds. FPS counts animation frames. SVG updates per second count mutation batches on the first avatar. p95 measures the 95th percentile frame interval. Heap is a point-in-time reading and varies with garbage collection. Compare repeated runs under the same conditions.

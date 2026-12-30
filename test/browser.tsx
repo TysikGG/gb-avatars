@@ -12,7 +12,7 @@ function Fixture() {
   const [count, setCount] = useState(0);
   useEffect(() => {
     Object.assign(window, {
-      events, hop, setCount, setLookAt, resize: () => setSize(150), avatar: ref,
+      requestState: agent.setState, events, hop, setCount, setLookAt, resize: () => setSize(150), avatar: ref,
       firstMotion: ref.current!.getMotion(), firstSVG: document.querySelector('svg')
     });
   }, []);
