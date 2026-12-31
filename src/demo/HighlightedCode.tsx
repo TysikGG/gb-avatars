@@ -1,7 +1,7 @@
 import { memo, useState, type ReactNode } from 'react';
 
 // Only tokenize the JS, JSX and JSON emitted by the studio. React escapes all text.
-const tokens = /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|-?\d+(?:\.\d+)?(?:e[+-]?\d+)?|\b(?:import|from|export|function|const|return|true|false|null)\b|[A-Za-z_$][\w$]*(?=\(|\s*\/?>)|[{}[\](),:;<>]/gi;
+const tokens = /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|-?\d+(?:\.\d+)?(?:e[+-]?\d+)?|\b(?:import|from|export|function|const|return|true|false|null)\b|[A-Za-z_$][\w$]*(?=\(|=|\s*\/?>)|[{}[\](),:;<>]/gi;
 
 export const HighlightedCode = memo(function HighlightedCode({ code }: { code: string }) {
   const parts = [];
@@ -11,7 +11,7 @@ export const HighlightedCode = memo(function HighlightedCode({ code }: { code: s
     const index = match.index!;
     parts.push(code.slice(start, index));
     start = index + value.length;
-    const type = /^["']/.test(value) ? (code[start] === ':' ? 'key' : 'string')
+    const type = code[start] === '=' ? 'key' : /^["']/.test(value) ? (code[start] === ':' ? 'key' : 'string')
       : /^[-\d]/.test(value) ? 'number'
       : /^\w/.test(value) ? (code[start] === '(' ? 'call' : 'keyword') : 'symbol';
     parts.push(<span key={index} className={'syntax-' + type}>{value}</span>);

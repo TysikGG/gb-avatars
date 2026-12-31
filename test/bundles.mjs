@@ -91,6 +91,8 @@ console.log('Verified isolated consumer bundles, all shape installers and', coun
 // Compile and run the actual Studio output without the full shape registry.
 for (const props of [
   { options: { seed: 'alex', state: 'idle' } },
+  { options: { shape: 'wedge', state: 'idle', expression: 'sleepy', config: { eyes: { baseEyeGap: 0.44 }, mesh: { defaultScale: 1.3 } } } },
+  { options: { seed: 'x"&<>', shape: 'heart' } },
   { options: { shape: 'bunny', seed: 0, state: 'thinking' } },
   { options: { shape: 'ghost', state: 'working' }, still: true },
   { options: { shape: 'heart' }, still: true },
@@ -100,18 +102,22 @@ for (const props of [
 ]) {
   props.options.idPrefix = 'studio';
   const expected = generateSVG(props.options);
-  const react = await consumer(makeSnippet('React', props).code, 65000);
-  assert.ok(renderToString(createElement(react.api.MyBot)).includes(expected), JSON.stringify(props));
-  const { code, data } = makeSnippet('JavaScript', props);
-  assert.equal(makeSnippet('JSON', props).code, data);
-  if (props.preset) {
-    const { api } = await consumer(code, 30000);
-    let movement;
-    api.play({ poke(value) { movement = value; } });
-    assert.ok(movement.duration > 0);
-  } else {
-    const js = await consumer(code + '\nexport { svg };', 65000);
-    assert.equal(js.api.svg, expected);
+  for (const lite of [false, true]) {
+    // Standard with a preset includes both the full shape catalog and the motion catalog.
+    const budget = props.preset && !lite ? 67000 : 65000;
+    const react = await consumer(makeSnippet('React', props, lite).code, budget);
+    assert.ok(renderToString(createElement(react.api.MyBot)).includes(expected), JSON.stringify(props));
+    const { code, data } = makeSnippet('JavaScript', props, lite);
+    assert.equal(makeSnippet('JSON', props).code, data);
+    if (props.preset) {
+      const { api } = await consumer(code, 30000);
+      let movement;
+      api.play({ poke(value) { movement = value; } });
+      assert.ok(movement.duration > 0);
+    } else {
+      const js = await consumer(code + '\nexport { svg };', 65000);
+      assert.equal(js.api.svg, expected);
+    }
   }
 }
 console.log('Verified React and JavaScript Studio exports in isolation');

@@ -367,7 +367,7 @@ The two lightweight portrait renderers (`lite` and `lite/static`) accept the usu
 | Motion | Preview the library or create your own animation in the keyframe editor. |
 | Settings | Tune gaze, physics, timing, eyes and geometry. Reset a section or copy the configuration. |
 
-The code panel selects the React Lite entry and imports the installer for the current shape, including one chosen by seed. Regenerate the snippet when changing the shape or seed. For arbitrary runtime seeds, use the full catalog. Static mode exports `StaticAvatar`. Static React and JavaScript snippets use the full still renderer when a state sets the pose. Library presets include a playback example.
+The code panel defaults to Standard for the full catalog. Switch to Lite to import only the selected shape. Lite resolves seeded shapes when you copy the code, so use Standard for arbitrary runtime seeds. Static mode exports `StaticAvatar`. Static React and JavaScript snippets use the full still renderer when a state sets the pose. Library presets include a playback example.
 
 In the keyframe editor, seek and adjust a slider to set a key. Drag markers or use Left and Right to move by 1%, holding Shift for 5%. Neighbors cannot cross. Use Clear face key to remove the face tracks at the cursor. The zoom buttons affect only the preview. The current draft is saved locally when storage is available.
 

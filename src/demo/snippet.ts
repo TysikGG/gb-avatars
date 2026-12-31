@@ -6,7 +6,19 @@ export interface SnippetProps {
   still?: boolean;
 }
 
-export function makeSnippet(format: string, { options, preset, still }: SnippetProps) {
+export function supportsLite(format: string, { options, preset, still }: SnippetProps) {
+  // Static Lite has no state poses. A JS preset only exports the playback function.
+  return format === 'React' ? !still || !options.state : format === 'JavaScript' && !preset && !options.state;
+}
+
+function jsxProp(key: string, value: unknown) {
+  if (typeof value === 'string' && !/["&\\\r\n<>]/.test(value)) return key + '=' + JSON.stringify(value);
+  const literal = JSON.stringify(value, null, 2).replace(/\n/g, '\n      ');
+  return `${key}={${literal}}`;
+}
+
+export function makeSnippet(format: string, props: SnippetProps, useLite = false) {
+  const { options, preset, still } = props;
   const json = JSON.stringify(options, null, 2);
   const data = preset ? JSON.stringify({ avatar: options, motion: preset }, null, 2) : json;
   if (format === 'JSON') return { code: data, data };
@@ -14,18 +26,21 @@ export function makeSnippet(format: string, { options, preset, still }: SnippetP
   const react = format === 'React';
   const imports: string[] = [];
   const setup: string[] = [];
+  const lite = useLite && supportsLite(format, props);
+  const component = still ? 'StaticAvatar' : 'Avatar';
+  const fields = Object.entries(options).filter(([, value]) => value !== undefined);
+  const selected = options.shape ?? generateAvatar(options.seed).shape;
+  const installer = lite && !options.svg && selected !== 'sparkle' && selected !== 'blob'
+    ? ALL_BUILTIN_SHAPES.find(s => s === selected) : undefined;
   if (react || !preset) {
-    // The portrait-only entries omit clip poses, including the seeded idle pose.
-    const lite = (react && !still) || !options.state;
-    const entry = react ? (still ? 'static' : 'react') : (lite ? '' : 'svg');
-    const path = ['gb-avatars', lite && 'lite', entry].filter(Boolean).join('/');
-    const name = react ? (still ? 'StaticAvatar' : 'Avatar') : 'generateSVG';
-    imports.push(`import { ${name} } from '${path}';`);
-    const selected = options.shape ?? generateAvatar(options.seed).shape;
-    const shape = ALL_BUILTIN_SHAPES.find(s => s === selected);
-    if (lite && !options.svg && shape && shape !== 'sparkle' && shape !== 'blob') {
-      imports.push(`import { ${shape} } from 'gb-avatars/shapes';`);
-      setup.push(`${shape}();`);
+    const base = lite ? 'gb-avatars/lite' : 'gb-avatars';
+    const entry = react
+      ? (still ? base + '/static' : lite ? base + '/react' : base)
+      : (lite ? base : base + '/svg');
+    imports.push(`import { ${react ? component : 'generateSVG'} } from '${entry}';`);
+    if (installer) {
+      imports.push(`import { ${installer} } from 'gb-avatars/shapes';`);
+      setup.push(`const shape = ${installer}();`);
     }
   }
   if (preset) {
@@ -35,13 +50,36 @@ export function makeSnippet(format: string, { options, preset, still }: SnippetP
   intensity: ${preset.intensity}
 });`);
   }
-  const pointer = ['sleeping', 'showcase', 'turntable'].includes(options.state ?? '') ? '' : ' isFollowingPointer';
-  const component = still ? 'StaticAvatar' : preset ? 'Avatar pokeOnClick={movement}' : 'Avatar' + pointer;
-  const example = react ? `export function MyBot() {
-  return <${component} {...${json}} />;
-}` : preset ? `// Pass your avatar ref's current value or a Core motion instance.
+  let example: string;
+  if (react) {
+    const attrs = installer ? ['shape={shape}'] : [];
+    for (const [key, value] of fields) {
+      if ((installer && key === 'shape') || (key === 'expression' && value === 'auto')) continue;
+      attrs.push(jsxProp(key, value));
+    }
+    if (preset) attrs.push('pokeOnClick={movement}');
+    else if (!still && !['sleeping', 'showcase', 'turntable'].includes(options.state ?? '')) {
+      attrs.push('isFollowingPointer');
+    }
+    example = `export function MyBot() {
+  return (
+    <${component}
+      ${attrs.join('\n      ')}
+    />
+  );
+}`;
+  } else if (preset) {
+    example = `// Pass your avatar ref's current value or a Core motion instance.
 export function play(avatar) {
   avatar.poke(movement);
-}` : `const svg = generateSVG(${json});`;
+}`;
+  } else {
+    const args = installer ? ['shape'] : [];
+    for (const [key, value] of fields) {
+      if (installer && key === 'shape') continue;
+      args.push(`${key}: ${JSON.stringify(value, null, 2).replace(/\n/g, '\n  ')}`);
+    }
+    example = `const svg = generateSVG({\n  ${args.join(',\n  ')}\n});`;
+  }
   return { code: [imports.join('\n'), ...setup, example].join('\n\n'), data };
 }

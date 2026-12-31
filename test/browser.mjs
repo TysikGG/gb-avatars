@@ -127,6 +127,9 @@ try {
   await expect(hero.locator('svg use').last()).toHaveAttribute('fill', '#9159FE');
   await expect(page.locator('pre')).toContainText('alex');
   const snippet = page.locator('.snippet');
+  await expect(snippet).toContainText("from 'gb-avatars'");
+  await expect(snippet).toContainText('seed="alex"');
+  await page.getByRole('button', { name: 'Lite', exact: true }).click();
   await expect(snippet).toContainText("from 'gb-avatars/lite/react'");
   await expect(snippet).toContainText('egg();');
   const button = name => page.getByRole('button', { name, exact: true });
@@ -135,7 +138,10 @@ try {
   await expect(page.locator('.shape-grid button')).toHaveCount(40);
   await button('Characters').click();
   await button('bunny').click();
-  await expect(snippet).toContainText('bunny();');
+  await expect(snippet).toContainText('const shape = bunny();');
+  await expect(snippet).toContainText('shape={shape}');
+  await button('Standard').click();
+  await expect(snippet).not.toContainText('gb-avatars/shapes');
   await expect(snippet).not.toContainText('egg();');
   const format = page.getByLabel('Export format');
   await format.selectOption('JavaScript');
@@ -143,7 +149,7 @@ try {
   await format.selectOption('JSON');
   await expect(snippet).not.toContainText('import');
   await format.selectOption('React');
-  await expect(page.locator('.snippet')).toContainText('"shape": "bunny"');
+  await expect(page.locator('.snippet')).toContainText('shape="bunny"');
   await button('Behavior').click();
   await button('Sequence').click();
   await page.getByRole('button', { name: 'Play sequence' }).click();
@@ -319,12 +325,12 @@ try {
   await expect(page.locator('.live-state')).not.toHaveText('Hologram');
   await button('Avatar').click();
   await button('Custom SVG').click();
-  await expect(page.locator('.snippet')).toContainText('"shape": "bunny"');
+  await expect(page.locator('.snippet')).toContainText('shape="bunny"');
   const svgInput = page.getByLabel('SVG markup or path');
   for (const draft of ['M', 'm', 'M0 0 L70']) {
     await svgInput.fill(draft);
     await expect(svgInput).toBeVisible();
-    await expect(page.locator('.snippet')).toContainText('"shape": "bunny"');
+    await expect(page.locator('.snippet')).toContainText('shape="bunny"');
   }
   await svgInput.fill('M0 0 L70 0 L30 80 Z');
   await expect(snippet).not.toContainText('gb-avatars/shapes');
