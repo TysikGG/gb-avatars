@@ -1,7 +1,7 @@
 {
   "name": "gb-avatars",
-  "version": "2.0.0",
-  "description": "Interactive procedural 3D vector avatar engine and React component with pure CPU SVG rasterization, dynamic perspective eye tracking, and spring physics. No WebGL. Only PNG export needs canvas.",
+  "version": "2.0.1",
+  "description": "Procedural 3D avatar engine for React and JavaScript. Pure SVG rendering, perspective eye tracking, spring physics, custom shapes and keyframe animations.",
   "type": "module",
   "main": "./lib/index.cjs",
   "module": "./lib/index.js",
